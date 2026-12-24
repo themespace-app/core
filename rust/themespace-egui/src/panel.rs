@@ -77,6 +77,8 @@ pub struct AppearancePanel {
     /// The app draws the editor itself, with `show_editor`.
     floats: bool,
     interface_open: bool,
+    /// The slider being dragged and where it is, when the app only changes on release.
+    held: Option<(&'static str, f64)>,
     message: Option<Message>,
     #[cfg(feature = "online")]
     explore: Explore,
@@ -237,6 +239,7 @@ impl Default for AppearancePanel {
             editor: None,
             floats: false,
             interface_open: false,
+            held: None,
             message: None,
             #[cfg(feature = "online")]
             explore: Explore::default(),
@@ -436,7 +439,7 @@ impl AppearancePanel {
             });
             ui.advance_cursor_after_rect(rect);
             if open {
-                sliders(ui, settings, colors);
+                sliders(ui, settings, colors, &mut self.held);
             }
         });
     }
@@ -615,23 +618,33 @@ fn row(ui: &mut Ui, label: &str, hint: &str, control: impl FnOnce(&mut Ui)) {
         });
 }
 
-fn sliders(ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
+fn sliders(
+    ui: &mut Ui,
+    settings: &mut Settings,
+    colors: &Colors,
+    held: &mut Option<(&'static str, f64)>,
+) {
     let appearance = dark_or_light(ui);
     for control in CONTROLS {
         row(ui, control.label, control.hint, |ui| {
             // Narrow windows keep room for "Reset" and the label.
             let width = (ui.available_width() - 120.0).clamp(80.0, 150.0);
+            let was = control.get(settings, appearance);
+            let shown = match *held {
+                Some((label, value)) if label == control.label => value,
+                _ => was,
+            };
+            let mut now = shown;
             let slider = ui.scope(|ui| {
                 quiet_slider(ui, colors);
                 ui.spacing_mut().slider_width = width;
                 let slider = Slider::from_get_set(control.range.clone(), |new| {
-                    // egui also writes the value back when nobody moved it.
                     if let Some(new) = new
-                        && new != control.get(settings, appearance)
+                        && new != now
                     {
-                        control.set(settings, new);
+                        now = control.snap(new);
                     }
-                    control.get(settings, appearance)
+                    now
                 });
                 ui.add(
                     slider
@@ -642,11 +655,24 @@ fn sliders(ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
                 )
             });
             let slider = slider.inner;
-            let now = control.get(settings, appearance);
+            let down = slider.is_pointer_button_down_on();
+            // egui also writes the nearest step when nobody moved it.
+            if !down && !slider.drag_stopped() && control.snap(shown) == now {
+                now = shown;
+            }
+            // Were it on the app now, the slider could move away from the pointer.
+            if control.moves_layout && down {
+                *held = Some((control.label, now));
+            } else {
+                held.take_if(|(label, _)| *label == control.label);
+                if now != was {
+                    control.set(settings, now);
+                }
+            }
             let (low, high) = (*control.range.start(), *control.range.end());
             slider_handle(ui, &slider, ((now - low) / (high - low)) as f32, colors);
             slider.widget_info(|| WidgetInfo::slider(ui.is_enabled(), now, control.label));
-            value_box(ui, &control.text(settings, appearance));
+            value_box(ui, &control.text_of(now));
             if control.is_changed(settings) {
                 let reset = ui
                     .add(
@@ -654,7 +680,7 @@ fn sliders(ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
                             .small()
                             .frame(false),
                     )
-                    .on_hover_text("Go back to what the theme says");
+                    .on_hover_text(control.reset_hint(settings));
                 let label = format!("Reset {}", control.label.to_lowercase());
                 reset.widget_info(|| WidgetInfo::labeled(Kind::Button, true, &label));
                 if reset.clicked() {

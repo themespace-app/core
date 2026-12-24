@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Appearance, Catalog, Colors, Error, StyleChanges, Theme};
+use crate::{Appearance, BaseSizes, Catalog, Colors, Error, StyleChanges, Theme};
 
 /// Which appearance to use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +33,11 @@ pub struct Settings {
     /// What the sliders changed, over whichever theme is in use.
     #[serde(default)]
     pub changes: StyleChanges,
+    /// Text sizes of the app's own, used in place of the theme's until someone
+    /// moves their slider. Themes themselves keep the sizes they have. It's the
+    /// app's to decide, so it isn't saved: set it each time after loading.
+    #[serde(skip)]
+    pub base: BaseSizes,
     // Read through `theme`, which makes sure each has its appearance.
     light: Theme,
     dark: Theme,
@@ -45,6 +50,7 @@ impl Default for Settings {
         Self {
             mode: Mode::System,
             changes: StyleChanges::default(),
+            base: BaseSizes::default(),
             light: Catalog::fallback(Appearance::Light).clone(),
             dark: Catalog::fallback(Appearance::Dark).clone(),
             added: Vec::new(),
@@ -77,9 +83,11 @@ impl Settings {
         }
     }
 
-    /// The theme for light or dark with the sliders' changes: what to show.
+    /// The theme for light or dark with the app's own sizes and the sliders'
+    /// changes: what to show.
     pub fn worn(&self, appearance: Appearance) -> Theme {
         let mut theme = self.theme(appearance).clone();
+        self.base.changes().apply(&mut theme.style);
         self.changes.apply(&mut theme.style);
         theme
     }

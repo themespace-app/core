@@ -13,6 +13,9 @@ pub struct Control {
     pub unit: &'static str,
     pub range: RangeInclusive<f64>,
     pub step: f64,
+    /// Whether it moves things around, which can take the slider from under the
+    /// pointer. Apply these when the pointer lets go.
+    pub moves_layout: bool,
     of_style: fn(&Style) -> f64,
     change: fn(&mut StyleChanges) -> &mut Option<f64>,
 }
@@ -23,11 +26,15 @@ impl Control {
         (self.of_style)(&settings.worn(appearance).style)
     }
 
+    /// The nearest value on a step and within the range.
+    pub fn snap(&self, value: f64) -> f64 {
+        let value = (value / self.step).round() * self.step;
+        value.clamp(*self.range.start(), *self.range.end())
+    }
+
     /// Keeps the value on a step and within the range.
     pub fn set(&self, settings: &mut Settings, value: f64) {
-        let value = (value / self.step).round() * self.step;
-        *(self.change)(&mut settings.changes) =
-            Some(value.clamp(*self.range.start(), *self.range.end()));
+        *(self.change)(&mut settings.changes) = Some(self.snap(value));
     }
 
     /// Whether the person moved it.
@@ -35,20 +42,51 @@ impl Control {
         (self.change)(&mut settings.changes.clone()).is_some()
     }
 
-    /// Goes back to what the theme says.
+    /// Goes back to the app's own size, or else to what the theme says.
     pub fn reset(&self, settings: &mut Settings) {
         *(self.change)(&mut settings.changes) = None;
     }
 
+    /// What a button that resets it does.
+    pub fn reset_hint(&self, settings: &Settings) -> &'static str {
+        match (self.change)(&mut settings.base.changes()) {
+            Some(_) => "Go back to this app's own size",
+            None => "Go back to what the theme says",
+        }
+    }
+
     /// "100%", "14 px"
     pub fn text(&self, settings: &Settings, appearance: Appearance) -> String {
-        format!("{}{}", self.get(settings, appearance), self.unit)
+        self.text_of(self.get(settings, appearance))
+    }
+
+    /// The same for a value that isn't in use yet.
+    pub fn text_of(&self, value: f64) -> String {
+        format!("{value}{}", self.unit)
+    }
+}
+
+/// The app's own sizes, in place of the theme's. See [`Settings::base`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BaseSizes {
+    pub size: Option<f64>,
+    pub code_size: Option<f64>,
+}
+
+impl BaseSizes {
+    pub(crate) fn changes(&self) -> StyleChanges {
+        StyleChanges {
+            size: self.size,
+            code_size: self.code_size,
+            ..StyleChanges::default()
+        }
     }
 }
 
 macro_rules! controls {
-    ($($field:ident, $label:literal, $hint:literal, $unit:literal, $range:ident, $step:literal;)*) => {
-        /// What the sliders changed. Anything left alone follows the theme.
+    ($($field:ident, $label:literal, $hint:literal, $unit:literal, $range:ident, $step:literal, $moves:literal;)*) => {
+        /// What the sliders changed. Anything left alone follows the app's own sizes or
+        /// the theme.
         #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
         #[serde(default)]
         pub struct StyleChanges {
@@ -74,6 +112,7 @@ macro_rules! controls {
             unit: $unit,
             range: style::$range,
             step: $step,
+            moves_layout: $moves,
             of_style: |s| s.$field,
             change: |c| &mut c.$field,
         },)*];
@@ -81,10 +120,10 @@ macro_rules! controls {
 }
 
 controls! {
-    size, "Text size", "Menus, buttons and labels", " px", SIZE, 1.0;
-    code_size, "Code size", "Code and other fixed-width text", " px", CODE_SIZE, 1.0;
-    contrast, "Contrast", "How strongly text and borders stand out", "%", CONTRAST, 5.0;
-    glass, "Menu opacity", "Lower lets what's behind a menu show through", "%", GLASS, 5.0;
-    radius, "Roundness", "Corners of buttons, menus and windows", " px", RADIUS, 1.0;
-    spacing, "Spacing", "Room around and between things", " px", SPACING, 1.0;
+    size, "Text size", "Menus, buttons and labels", " px", SIZE, 1.0, true;
+    code_size, "Code size", "Code and other fixed-width text", " px", CODE_SIZE, 1.0, true;
+    contrast, "Contrast", "How strongly text and borders stand out", "%", CONTRAST, 5.0, false;
+    glass, "Menu opacity", "Lower lets what's behind a menu show through", "%", GLASS, 5.0, false;
+    radius, "Roundness", "Corners of buttons, menus and windows", " px", RADIUS, 1.0, false;
+    spacing, "Spacing", "Room around and between things", " px", SPACING, 1.0, true;
 }

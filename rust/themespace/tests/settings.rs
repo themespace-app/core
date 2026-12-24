@@ -464,3 +464,47 @@ fn a_link_can_carry_the_whole_theme() {
         );
     }
 }
+
+/// An app's own sizes are for showing only.
+#[test]
+fn an_apps_own_sizes_never_reach_a_theme() {
+    let [size, code] = [&CONTROLS[0], &CONTROLS[1]];
+    let mut settings = Settings::default();
+    let theme = settings.theme(Dark).clone();
+    settings.base.size = Some(theme.style.size + 3.0);
+    settings.base.code_size = Some(900.0);
+    let worn = settings.worn(Dark).style;
+    assert_eq!(worn.size, theme.style.size + 3.0);
+    assert_eq!(worn.code_size, 18.0, "within what the slider allows");
+    assert_eq!(worn.radius, theme.style.radius);
+    assert!(!size.is_changed(&settings));
+
+    // The person's own choice comes first, and Reset goes back to the app's.
+    size.set(&mut settings, 20.0);
+    settings.choose("nord");
+    assert_eq!(size.get(&settings, Dark), 20.0);
+    assert!(size.reset_hint(&settings).contains("app"));
+    size.reset(&mut settings);
+    assert_eq!(size.get(&settings, Dark), theme.style.size + 3.0);
+    assert!(CONTROLS[2].reset_hint(&settings).contains("theme"));
+
+    let nord = &nord();
+    assert_eq!(settings.theme(Dark), nord);
+    let mut draft = settings.copy("nord").unwrap();
+    assert_eq!(draft.theme().style, nord.style);
+    assert_eq!(settings.create().theme().style, nord.style);
+    draft.name = "Mine".to_owned();
+    let id = settings.save(draft).unwrap();
+    assert_eq!(settings.edit(&id).unwrap().theme().style, nord.style);
+    let Pasted::Themes(exported) = Pasted::read(&settings.export()).unwrap() else {
+        panic!("not a file of themes");
+    };
+    assert_eq!(exported[0].theme.style, nord.style);
+
+    // It's for the app to say again each time.
+    let saved = serde_json::to_string(&settings).unwrap();
+    assert!(!saved.contains("base"));
+    let loaded: Settings = serde_json::from_str(&saved).unwrap();
+    assert_eq!(loaded.base, Default::default());
+    assert_eq!(code.get(&loaded, Dark), nord.style.code_size);
+}

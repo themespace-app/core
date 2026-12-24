@@ -1,20 +1,22 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui_kit::{
-    AnyWindowHandle, AppContext as _, Bounds, ClipboardItem, Context, Entity,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render, Role,
-    StatefulInteractiveElement as _, Styled as _, TestAppContext, Window, WindowBounds,
-    WindowOptions,
+    AnyWindowHandle, AppContext as _, Bounds, ClipboardItem, Context, Entity, InputEvent,
+    InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement as _, Pixels, Point, Render, Role, StatefulInteractiveElement as _,
+    Styled as _, TestAppContext, Window, WindowBounds, WindowOptions,
     base::TestSupportExt as _,
     component::{ActiveTheme as _, Root, ThemeMode, button::Button},
-    div, point, px, rgb, size,
+    div, point,
+    prelude::FluentBuilder as _,
+    px, rems, rgb, size,
     test::{TestQueryExt as _, TestWindowExt as _},
 };
 use themespace_gpui::{
     AppearancePanel, Changed, apply, hsla, settings, theme_config,
     themespace::{
         Appearance::{self, Dark, Light},
-        Mode, Settings, Theme,
+        CONTROLS, Mode, Settings, Theme,
     },
 };
 
@@ -31,6 +33,8 @@ struct Host {
     panel: Entity<AppearancePanel>,
     /// The settings page is open.
     settings: bool,
+    /// The page is as wide as its text is large, as rem widths make it.
+    grows: bool,
     /// The app draws the editor over every page.
     floats: bool,
     /// Times the other page's button was pressed.
@@ -40,7 +44,9 @@ struct Host {
 impl Render for Host {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.settings {
-            true => div().child(self.panel.clone()),
+            true => div()
+                .when(self.grows, |d| d.w(rems(45.)))
+                .child(self.panel.clone()),
             false => {
                 // Text isn't drawn in these tests; tests/pictures.rs points at some.
                 let dot = |label: &'static str, color: gpui_kit::Hsla| {
@@ -103,6 +109,7 @@ fn open(mode: Mode, cx: &mut TestAppContext) -> App {
             let host = cx.new(|_| Host {
                 panel,
                 settings: true,
+                grows: false,
                 floats: false,
                 pressed: Rc::default(),
             });
@@ -142,6 +149,60 @@ impl App {
         cx.update_window(self.window, |_, window, cx| window.drag(from, to, cx))
             .unwrap();
         cx.run_until_parked();
+    }
+    /// One step of a drag. The app takes it in before the next, as it does with a
+    /// real pointer; `drag` hands over all its steps first.
+    fn pointer(&self, event: impl InputEvent, cx: &mut TestAppContext) {
+        cx.update_window(self.window, |_, window, cx| {
+            window.dispatch_event(event.to_platform_input(), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(self.window, |_, window, cx| window.render_frame(cx))
+            .unwrap();
+        cx.run_until_parked();
+    }
+    fn press_at(&self, position: Point<Pixels>, cx: &mut TestAppContext) {
+        let event = MouseDownEvent {
+            button: MouseButton::Left,
+            position,
+            click_count: 1,
+            ..Default::default()
+        };
+        self.pointer(event, cx);
+    }
+    fn move_to(&self, position: Point<Pixels>, cx: &mut TestAppContext) {
+        let event = MouseMoveEvent {
+            position,
+            pressed_button: Some(MouseButton::Left),
+            ..Default::default()
+        };
+        self.pointer(event, cx);
+    }
+    fn release_at(&self, position: Point<Pixels>, cx: &mut TestAppContext) {
+        let event = MouseUpEvent {
+            button: MouseButton::Left,
+            position,
+            click_count: 1,
+            ..Default::default()
+        };
+        self.pointer(event, cx);
+    }
+    /// The track of the slider with this place in the list.
+    fn track(&self, i: usize, cx: &mut TestAppContext) -> Bounds<Pixels> {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find_all("slider-bar-container")[i].bounds()
+        })
+        .unwrap()
+    }
+    /// What the slider says it's at.
+    fn slider(&self, label: &str, cx: &mut TestAppContext) -> f64 {
+        cx.update_window(self.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find_by_label(label).numeric_value().unwrap()
+        })
+        .unwrap()
     }
     /// Turns the wheel over what has this label.
     fn scroll_over(&self, label: &str, down: f32, cx: &mut TestAppContext) {
@@ -831,6 +892,118 @@ fn dragging_a_slider_changes_the_app_and_reset_puts_it_back(cx: &mut TestAppCont
     assert!(app.saves.get() > 0);
     app.click("Reset text size", cx);
     cx.update(|cx| assert_eq!(cx.theme().font_size, px(14.)));
+}
+
+/// The page grows with its text here, so a size put on the app mid-drag would take
+/// the slider from under the pointer.
+#[gpui_kit::test]
+fn a_dragged_slider_stays_under_the_pointer(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.host(cx, |host| host.grows = true);
+    app.click("Interface", cx);
+    let controls = CONTROLS.iter().filter(|c| c.label != "Spacing");
+    for (i, control) in controls.enumerate() {
+        let name = control.label;
+        let track = app.track(i, cx);
+        let (low, high) = (*control.range.start(), *control.range.end());
+        let before = cx.update(|cx| settings(cx).clone());
+        let saves = app.saves.get();
+        app.press_at(track.center(), cx);
+        // The first move only starts the drag.
+        app.move_to(track.center() + point(px(3.), px(0.)), cx);
+        let mut shown = 0.;
+        for part in [0.6, 0.7, 0.75_f32] {
+            let to = point(
+                track.left() + track.size.width * part,
+                track.center().y + px(30.),
+            );
+            for wiggle in [0., 1., 0., 1., 0.] {
+                app.move_to(point(to.x + px(wiggle), to.y), cx);
+                assert_eq!(app.track(i, cx), track, "{name} moved away");
+                shown = app.slider(name, cx);
+                let wanted = low + (high - low) * f64::from(part);
+                assert!((shown - wanted).abs() <= control.step, "{name} {shown}");
+                let waits = cx.update(|cx| *settings(cx) == before);
+                assert_eq!(waits, control.moves_layout, "{name}");
+                assert_eq!(app.saves.get() == saves, control.moves_layout, "{name}");
+            }
+        }
+        // Off the slider, as a pointer often is by then.
+        let to = point(
+            track.left() + track.size.width * 0.75,
+            track.center().y + px(30.),
+        );
+        app.release_at(to, cx);
+        let now = cx.update(|cx| control.get(settings(cx), Dark));
+        assert_eq!(now, shown, "{name}");
+        assert_eq!(app.slider(name, cx), shown, "{name}");
+        cx.update(|cx| apply(before, cx));
+        cx.run_until_parked();
+    }
+}
+
+#[gpui_kit::test]
+fn a_key_moves_a_slider_and_the_app_at_once(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.click("Interface", cx);
+    let press = |key: &str, cx: &mut TestAppContext| {
+        cx.update_window(app.window, |_, window, cx| window.press(key, cx))
+            .unwrap();
+        cx.run_until_parked();
+    };
+    let focused = |cx: &mut TestAppContext| {
+        cx.update_window(app.window, |_, window, cx| {
+            window.render_frame(cx);
+            window.find_by_label("Text size").focused() == Some(true)
+        })
+        .unwrap()
+    };
+    let mut tabs = 0;
+    while !focused(cx) {
+        tabs += 1;
+        assert!(tabs < 200, "no key reaches the slider");
+        press("tab", cx);
+    }
+    for size in [15., 16.] {
+        press("right", cx);
+        cx.update(|cx| assert_eq!(cx.theme().font_size, px(size)));
+        assert_eq!(app.slider("Text size", cx), f64::from(size));
+    }
+    assert_eq!(app.saves.get(), 2);
+}
+
+#[gpui_kit::test]
+fn an_app_can_have_sizes_of_its_own(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    cx.update(|cx| {
+        let mut next = settings(cx).clone();
+        next.base.size = Some(17.0);
+        next.base.code_size = Some(12.0);
+        apply(next, cx);
+    });
+    let sizes =
+        |cx: &mut TestAppContext| cx.update(|cx| (cx.theme().font_size, cx.theme().mono_font_size));
+    assert_eq!(sizes(cx), (px(17.), px(12.)));
+    app.click("Interface", cx);
+    assert_eq!(app.slider("Text size", cx), 17.);
+    assert_eq!(app.slider("Code size", cx), 12.);
+    assert!(!app.shows("Reset text size", cx));
+
+    let track = app.track(0, cx);
+    app.drag(track.center(), track.top_right(), cx);
+    assert_eq!(sizes(cx), (px(22.), px(12.)));
+    app.click("Reset text size", cx);
+    assert_eq!(sizes(cx), (px(17.), px(12.)));
+    assert_eq!(app.slider("Text size", cx), 17.);
+
+    app.click("Matcha", cx);
+    app.click("Create theme", cx);
+    assert_eq!(sizes(cx), (px(17.), px(12.)), "nor does making a theme");
+    app.click("Save theme", cx);
+    cx.update(|cx| {
+        let matcha = settings(cx).find("matcha").unwrap();
+        assert_eq!(settings(cx).added()[0].theme.style, matcha.style);
+    });
 }
 
 #[gpui_kit::test]

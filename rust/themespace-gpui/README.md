@@ -107,6 +107,16 @@ Most themes are from
 follows [T3 Code](https://github.com/pingdotgg/t3code). Include the `themespace`
 crate's `THIRD_PARTY_NOTICES.md` with your app.
 
+An app with a text size of its own can keep it. Until someone moves the slider, these take
+the place of the theme's sizes, and "Reset" goes back to them:
+
+```rust,ignore
+settings.base.size = Some(16.0); // after loading: it isn't saved
+settings.base.code_size = Some(14.0);
+```
+
+The themes keep their own sizes when they're shared, exported or edited.
+
 Set `modes`, `themes`, `library` or `sliders` to `false` to leave that part of
 the panel out. Every gpui-kit component picks up the theme by itself; read
 `cx.theme()` for your own elements.

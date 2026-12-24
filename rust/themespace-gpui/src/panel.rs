@@ -10,7 +10,7 @@ use gpui_kit::{
         h_flex,
         input::{InputEvent, InputState, TextareaState},
         scroll::ScrollableElement as _,
-        slider::{Slider, SliderEvent, SliderState, SliderValue},
+        slider::{Slider, SliderEvent, SliderState},
         spinner::Spinner,
         v_flex,
     },
@@ -81,7 +81,7 @@ pub struct AppearancePanel {
     floats: bool,
     interface_open: bool,
     message: Option<Message>,
-    controls: Vec<(Control, Entity<SliderState>)>,
+    sliders_shown: Vec<Shown>,
     search: Entity<InputState>,
     code: Entity<InputState>,
     json: Entity<TextareaState>,
@@ -123,6 +123,14 @@ enum Message {
     /// A code that opened nothing, which signing in may change.
     #[cfg(feature = "online")]
     Locked(SharedString, String),
+}
+
+struct Shown {
+    control: Control,
+    state: Entity<SliderState>,
+    /// The setting it was last moved to. It's moved again only when that changes, so
+    /// one being dragged is never pulled back.
+    setting: f32,
 }
 
 /// "Add a theme", while it's open.
@@ -211,27 +219,36 @@ impl AppearancePanel {
             }
         })];
         let shown = shown(cx);
-        let controls = CONTROLS
+        let sliders_shown = CONTROLS
             .into_iter()
             // gpui-kit has no app-wide spacing to set.
             .filter(|control| control.label != "Spacing")
             .map(|control| {
-                let state = cx.new(|cx| {
+                let setting = control.get(settings(cx), shown) as f32;
+                let state = cx.new(|_| {
                     SliderState::new()
                         .min(*control.range.start() as f32)
                         .max(*control.range.end() as f32)
                         .step(control.step as f32)
-                        .default_value(control.get(settings(cx), shown) as f32)
+                        .default_value(setting)
                 });
                 let moved = control.clone();
                 subscriptions.push(cx.subscribe(&state, move |this, _, event, cx| {
-                    let SliderEvent::Change(SliderValue::Single(value)) = event else {
-                        return;
+                    let value = match event {
+                        // Were it on the app now, the slider would move away from the
+                        // pointer. A key sends a release too, right after its change.
+                        SliderEvent::Change(_) if moved.moves_layout => return cx.notify(),
+                        SliderEvent::Release(_) if !moved.moves_layout => return,
+                        SliderEvent::Change(value) | SliderEvent::Release(value) => value,
                     };
-                    let value = f64::from(*value);
+                    let value = f64::from(value.end());
                     this.change(cx, |s| moved.set(s, value));
                 }));
-                (control, state)
+                Shown {
+                    control,
+                    state,
+                    setting,
+                }
             })
             .collect();
         let mut input = |placeholder: &'static str| {
@@ -299,7 +316,7 @@ impl AppearancePanel {
             floats: false,
             interface_open: false,
             message: None,
-            controls,
+            sliders_shown,
             search,
             code,
             json,
@@ -474,7 +491,7 @@ impl AppearancePanel {
     }
 
     /// The sliders, behind a row that opens them.
-    fn interface(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    fn interface(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let open = self.interface_open;
         let muted = cx.theme().muted_foreground;
         let header = h_flex()
@@ -519,14 +536,24 @@ impl AppearancePanel {
             .when(open, |d| d.children(self.slider_rows(window, cx)))
     }
 
-    fn slider_rows(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
+    fn slider_rows(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Div> {
         let shown = shown(cx);
         let mut rows = Vec::new();
-        for (control, state) in &self.controls {
+        for Shown {
+            control,
+            state,
+            setting,
+        } in &mut self.sliders_shown
+        {
+            let mut value = control.get(settings(cx), shown);
             // The theme moves the sliders too, not only the pointer.
-            let value = control.get(settings(cx), shown) as f32;
-            if state.read(cx).value() != SliderValue::Single(value) {
-                state.update(cx, |state, cx| state.set_value(value, window, cx));
+            if *setting != value as f32 {
+                *setting = value as f32;
+                state.update(cx, |state, cx| state.set_value(*setting, window, cx));
+            }
+            let at = state.read(cx).value().end();
+            if at != *setting {
+                value = control.snap(at.into());
             }
             let reset = control.is_changed(settings(cx)).then(|| {
                 let control = control.clone();
@@ -534,7 +561,7 @@ impl AppearancePanel {
                 Button::new(SharedString::from(label.clone()))
                     .label("Reset")
                     .accessibility_label(label)
-                    .tooltip("Go back to what the theme says")
+                    .tooltip(control.reset_hint(settings(cx)))
                     .ghost()
                     .xsmall()
                     .on_click(
@@ -558,7 +585,7 @@ impl AppearancePanel {
                         .text_sm()
                         .font_family(cx.theme().mono_font_family.clone())
                         .text_center()
-                        .child(control.text(settings(cx), shown)),
+                        .child(control.text_of(value)),
                 );
             rows.push(row(control.label, control.hint, controls, cx));
         }

@@ -23,7 +23,7 @@ use serde_json::Value;
 pub use catalog::Catalog;
 pub use color::Color;
 pub use colors::Colors;
-pub use controls::{CONTROLS, Control, StyleChanges};
+pub use controls::{BaseSizes, CONTROLS, Control, StyleChanges};
 pub use draft::{Draft, GROUPS, Group, ROLES, Role, Shade};
 pub use image::IMAGE_SIDE;
 pub use inspect::Use;

@@ -177,6 +177,117 @@ fn a_moved_slider_can_be_put_back() {
     assert!(h.query_by_label("Reset text size").is_none());
 }
 
+fn slider(h: &Harness<'_, App>, label: &str) -> (egui::Rect, f64) {
+    let node = h.get_by_role_and_label(egui::accesskit::Role::Slider, label);
+    (node.rect(), node.accesskit_node().numeric_value().unwrap())
+}
+
+#[test]
+fn a_dragged_slider_stays_under_the_pointer() {
+    // This wide, larger text would leave the slider less room.
+    let mut h = harness(Mode::Dark, 1800.0);
+    h.set_size(egui::vec2(430.0, 1800.0));
+    h.run();
+    click(&mut h, "Interface");
+    for control in &CONTROLS {
+        let name = control.label;
+        let (track, _) = slider(&h, name);
+        let (low, high) = (*control.range.start(), *control.range.end());
+        let (before, saves) = (h.state().settings.clone(), h.state().saves);
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        h.event(egui::Event::PointerMoved(track.center()));
+        h.event(button(track.center(), true));
+        h.run();
+        let mut at = track.center();
+        let mut shown = 0.0;
+        for part in [0.6, 0.7, 0.75] {
+            at = egui::pos2(egui::lerp(track.x_range(), part), track.bottom() + 30.0);
+            for wiggle in [0.0, 1.0, 0.0, 1.0, 0.0] {
+                h.event(egui::Event::PointerMoved(at + egui::vec2(wiggle, 0.0)));
+                h.run();
+                let (now, value) = slider(&h, name);
+                assert_eq!(now, track, "{name} moved away");
+                shown = value;
+                // The handle stops short of the ends, so it isn't quite in proportion.
+                let wanted = low + (high - low) * f64::from(part);
+                let near = control.step + (high - low) * 0.05;
+                assert!((shown - wanted).abs() <= near, "{name} {shown}");
+                h.get_by_label(&control.text_of(shown));
+                let waits = h.state().settings == before;
+                assert_eq!(waits, control.moves_layout, "{name}");
+                assert_eq!(h.state().saves == saves, control.moves_layout, "{name}");
+            }
+        }
+        h.event(button(at, false));
+        h.run();
+        assert_eq!(control.get(&h.state().settings, Dark), shown, "{name}");
+        assert!(h.state().saves > saves);
+        h.state_mut().settings = before;
+        h.state_mut().started = false;
+        h.run();
+    }
+}
+
+#[test]
+fn a_key_moves_a_slider_and_the_app_at_once() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Interface");
+    h.get_by_role_and_label(egui::accesskit::Role::Slider, "Text size")
+        .focus();
+    h.run();
+    for size in [15.0, 16.0] {
+        h.key_press(egui::Key::ArrowRight);
+        h.run();
+        assert_eq!(h.state().settings.changes.size, Some(size));
+        assert_eq!(slider(&h, "Text size").1, size);
+    }
+    assert_eq!(h.state().saves, 2);
+}
+
+#[test]
+fn an_app_can_have_sizes_of_its_own() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.state_mut().settings.base.size = Some(17.0);
+    h.state_mut().settings.base.code_size = Some(12.0);
+    h.state_mut().started = false;
+    h.run();
+    let sizes = |h: &Harness<'_, App>| {
+        let style = h.ctx.style_of(egui::Theme::Dark);
+        [TextStyle::Body, TextStyle::Monospace].map(|s| style.text_styles[&s].size)
+    };
+    assert_eq!(sizes(&h), [17.0, 12.0]);
+    click(&mut h, "Interface");
+    assert_eq!(slider(&h, "Text size").1, 17.0);
+    assert_eq!(slider(&h, "Code size").1, 12.0);
+    assert!(!says(&h, "Reset text size"));
+    h.get_by_role_and_label(egui::accesskit::Role::Slider, "Text size")
+        .focus();
+    h.run();
+    h.key_press(egui::Key::ArrowRight);
+    h.run();
+    assert_eq!(sizes(&h), [18.0, 12.0]);
+    click(&mut h, "Reset text size");
+    assert_eq!(sizes(&h), [17.0, 12.0]);
+    click(&mut h, "Create theme");
+    assert_eq!(sizes(&h), [17.0, 12.0]);
+}
+
+#[test]
+fn looking_at_a_size_between_steps_leaves_it() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.state_mut().settings.base.size = Some(15.5);
+    h.run();
+    click(&mut h, "Interface");
+    assert!(says(&h, "15.5 px") && !says(&h, "Reset text size"));
+    assert_eq!(h.state().saves, 0);
+}
+
 #[test]
 fn the_browser_searches_every_shipped_theme() {
     let mut h = harness(Mode::Dark, 1600.0);
