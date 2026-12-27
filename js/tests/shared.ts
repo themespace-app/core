@@ -1,4 +1,4 @@
-import { extraRoles, presets, resolve, type Theme } from "../../web/lib/theme";
+import { extraRoles, presets, resolve, type Theme } from "../../lib/theme";
 import { change, controls, worn } from "../src/core/controls";
 import { editDraft, groups, roles, setColor } from "../src/core/draft";
 import { add, adopt, choose, defaultSettings } from "../src/core/settings";

@@ -93,7 +93,7 @@ pub(crate) fn can_override(name: &str) -> bool {
     !BASE.contains(&name) && (is_named(name) || ansi_index(name).is_some())
 }
 
-/// Mirrors `resolve` in `web/lib/theme.ts`, which owns this maths.
+/// Mirrors `resolve` in `lib/theme.ts`, which owns this maths.
 pub(crate) fn resolve(p: &Palette, appearance: Appearance, contrast: f64) -> Colors {
     const ORCHID: Color = Color::hex(0xd38ed7);
     let own = |name: &str, fallback| p.overrides.get(name).copied().unwrap_or(fallback);

@@ -123,7 +123,7 @@ page could read the token.
 
 ## Working on it
 
-Theme rules live in `web/lib` and are bundled in. `npm run check` builds, then
+Theme rules live in [`lib`](../lib) and are bundled in. `npm run check` builds, then
 checks types and runs the tests. `npm run look -- <folder>` uses the built panel in Chromium and
 saves pictures. `npm run demo` serves it; add `?online`, `?signIn=code` or `?popup=no`
 to its address to see those. After changing what settings hold, run

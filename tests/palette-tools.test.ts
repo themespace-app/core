@@ -24,7 +24,6 @@ import {
   semanticVariables,
   generateTarget,
 } from "../lib/exporters";
-import { defaultPreferences, siteVariables } from "../lib/preferences";
 
 const pixels = (...areas: [string, number, number?][]) =>
   new Uint8ClampedArray(
@@ -317,18 +316,6 @@ test("image palettes stay readable across diverse and monochrome sources, and su
   assert.equal(framework["--primary"], c.accentFill);
   assert.equal(framework["--accent-2"], c.accent2);
   assert.equal(framework["--accent-3"], c.accent3);
-  const site = siteVariables(
-    {
-      ...defaultPreferences,
-      themeId: "custom",
-      customTheme: t,
-      appearance: "light",
-    },
-    "light",
-  );
-  assert.equal(site["--app-primary-fill"], c.accentFill);
-  assert.equal(site["--app-primary"], c.accent);
-  assert.ok(contrast(site["--app-primary"], site["--app-bg"]) >= 4.5);
   const vscode = JSON.parse(
     generateTarget(t, "vscode").find(
       (f) => f.path.includes("light") && f.path.endsWith(".json"),

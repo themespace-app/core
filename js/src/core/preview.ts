@@ -1,4 +1,4 @@
-import { mix, resolve, type Appearance, type Resolved, type Theme } from "../../../web/lib/theme";
+import { mix, resolve, type Appearance, type Resolved, type Theme } from "../../../lib/theme";
 
 /*
  * Small pictures of a theme, drawn as the Rust panels draw them. Their design

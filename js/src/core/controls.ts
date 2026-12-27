@@ -1,4 +1,4 @@
-import type { Appearance, Theme } from "../../../web/lib/theme";
+import type { Appearance, Theme } from "../../../lib/theme";
 import type { Settings } from "./settings";
 
 /** Named as in saved settings, which every ThemeSpace library shares. */

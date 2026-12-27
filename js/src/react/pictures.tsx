@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { resolve, type Appearance } from "../../../web/lib/theme";
+import { resolve, type Appearance } from "../../../lib/theme";
 import { worn } from "../core/controls";
 import { wireframe } from "../core/preview";
 import { nearest, type Settings } from "../core/settings";

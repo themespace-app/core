@@ -1,4 +1,4 @@
-import { palettesFromImage, type ExtractedColor } from "../../../web/lib/palette-tools";
+import { palettesFromImage, type ExtractedColor } from "../../../lib/palette-tools";
 import {
   hexPattern,
   parseTheme,
@@ -6,7 +6,7 @@ import {
   type Appearance,
   type BaseRole,
   type Theme,
-} from "../../../web/lib/theme";
+} from "../../../lib/theme";
 import { everything, type Catalog } from "./catalog";
 import { appearances, choose, freeId, has, keep, type Settings } from "./settings";
 

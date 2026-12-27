@@ -1,4 +1,4 @@
-import { mix, rgb, type Resolved } from "../../../web/lib/theme";
+import { mix, rgb, type Resolved } from "../../../lib/theme";
 import { groups, roles, type Shade } from "./draft";
 
 /** How something was drawn. */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { resolve } from "../../../web/lib/theme";
+import { resolve } from "../../../lib/theme";
 import { worn } from "../core/controls";
 import type { Shade } from "../core/draft";
 import { nearest } from "../core/settings";

@@ -1,5 +1,5 @@
 /** What the page drew, and in which of the theme's colours, from its elements and styles. */
-import type { Resolved } from "../../../web/lib/theme";
+import type { Resolved } from "../../../lib/theme";
 import type { Shade } from "../core/draft";
 import { shadeOf, type Use } from "../core/inspect";
 

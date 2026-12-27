@@ -12,7 +12,7 @@ import {
 } from "../core/online";
 import { readPasted } from "../core/link";
 import { add, choose, insertAll, type Added } from "../core/settings";
-import { showCode } from "../../../web/lib/codes";
+import { showCode } from "../../../lib/codes";
 import { More, Right, User } from "./icons";
 import { Menu, type MenuItem } from "./menu";
 import { useSession, useStore } from "./provider";

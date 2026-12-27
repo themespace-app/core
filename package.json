@@ -1,0 +1,30 @@
+{
+  "name": "themespace-core",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "check": "npm run typecheck && npm test",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "catalog": "tsx scripts/catalog.ts",
+    "fonts": "node scripts/build-fonts.mjs",
+    "rust:fixtures": "tsx scripts/rust-fixtures.ts"
+  },
+  "devDependencies": {
+    "@iarna/toml": "^2.2.5",
+    "@tailwindcss/node": "^4.3.3",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "22.19.19",
+    "ajv": "^8.20.0",
+    "jsdom": "^30.0.1",
+    "sass": "^1.104.0",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.13",
+    "typescript": "5.9.3",
+    "yaml": "^2.9.0"
+  }
+}

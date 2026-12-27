@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Appearance, Theme } from "../../../web/lib/theme";
+import type { Appearance, Theme } from "../../../lib/theme";
 import { circle } from "../core/preview";
 import { appearances, codeFor, has, isOwn, uses, type Added, type Settings } from "../core/settings";
 import type { Catalog } from "../core/catalog";

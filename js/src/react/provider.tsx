@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { Appearance } from "../../../web/lib/theme";
+import type { Appearance } from "../../../lib/theme";
 import type { Draft } from "../core/draft";
 import { nearest, type Added, type Settings } from "../core/settings";
 import { createThemeStore, type StoreOptions, type ThemeStore } from "../core/store";

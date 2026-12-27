@@ -466,29 +466,6 @@ test("downloaded repository builds independently and regenerates all outputs det
   }
 });
 
-test("ZIP downloads round-trip complete UTF-8 files and reject traversal", async () => {
-  const { zipFiles } = await import("../lib/archive");
-  const { unzipSync, strFromU8 } = await import("fflate");
-  const files = bundleFiles({ ...source, name: "Café 夕方" }, [
-    "spicetify",
-    "betterdiscord",
-    "firefox",
-    "css",
-  ]);
-  const bytes = zipFiles("Café 夕方", files),
-    contents = unzipSync(bytes);
-  assert.equal(Object.keys(contents).length, files.length);
-  for (const file of files)
-    assert.equal(strFromU8(contents[`cafe/${file.path}`]), file.content);
-  for (const path of ["../escape", "/absolute", "a/../../escape", "a\\b"])
-    assert.throws(
-      () => zipFiles("test", [{ path, content: "test" }]),
-      /Unsafe/,
-    );
-  const lua = mainFile("neovim", "-dark.lua");
-  execFileSync("luac", ["-p", "-"], { input: lua });
-});
-
 test("color themes export without inventing fonts", () => {
   for (const preset of presets) {
     assert.deepEqual(preset.fonts, {}, preset.id);

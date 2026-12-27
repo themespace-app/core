@@ -1,5 +1,5 @@
-export { readCode, showCode } from "../../web/lib/codes";
-export { parseTheme, type Appearance, type Palette, type Theme } from "../../web/lib/theme";
+export { readCode, showCode } from "../../lib/codes";
+export { parseTheme, type Appearance, type Palette, type Theme } from "../../lib/theme";
 export { createCatalog, everything, pick, themespace, tinted, type Catalog } from "./core/catalog";
 export {
   change,

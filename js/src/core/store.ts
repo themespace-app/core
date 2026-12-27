@@ -1,4 +1,4 @@
-import type { Appearance } from "../../../web/lib/theme";
+import type { Appearance } from "../../../lib/theme";
 import { everything, type Catalog } from "./catalog";
 import type { Login } from "./online";
 import { snapshot, snapshotKey, systemDark, wear } from "./css";

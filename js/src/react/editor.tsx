@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { extractImagePalette, IMAGE_PALETTE_ACCEPT } from "../../../web/lib/image-palette";
-import { hexPattern } from "../../../web/lib/theme";
+import { extractImagePalette, IMAGE_PALETTE_ACCEPT } from "../../../lib/image-palette";
+import { hexPattern } from "../../../lib/theme";
 import {
   groups,
   roles,

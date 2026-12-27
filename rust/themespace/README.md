@@ -58,9 +58,9 @@ It has been tried on Linux only, and `Hub::folder()` is `None` elsewhere.
 
 ## Where the themes come from
 
-The website's `web/lib/theme.ts` owns the format and the colour maths. The
+`lib/theme.ts` owns the format and the colour maths. The
 files in `data/` and `tests/fixtures/` are written from it by
-`npm run rust:fixtures` in `web/`; don't edit them.
+`npm run rust:fixtures` in the top folder; don't edit them.
 
 Most themes are schemes from
 [Tinted Theming](https://github.com/tinted-theming/schemes), under the MIT

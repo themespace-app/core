@@ -1,6 +1,6 @@
-import { readCode } from "../../../web/lib/codes";
-import { decodeThemeShare, encodeThemeShare } from "../../../web/lib/color-tools";
-import type { Theme } from "../../../web/lib/theme";
+import { readCode } from "../../../lib/codes";
+import { decodeThemeShare, encodeThemeShare } from "../../../lib/color-tools";
+import type { Theme } from "../../../lib/theme";
 import { entries, shippedCode } from "./catalog";
 import type { Added } from "./settings";
 

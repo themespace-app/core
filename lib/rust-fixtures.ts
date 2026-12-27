@@ -15,7 +15,7 @@ import catalog from "../data/catalog.json";
 
 /**
  * What the Rust crates in `rust` ship and must match. This file
- * writes both, so the website stays the one owner of the theme format and the
+ * writes both, so `lib/theme.ts` stays the one owner of the theme format and the
  * colour maths. `npm run rust:fixtures` writes them; a test fails when they're
  * out of date.
  */
@@ -250,6 +250,18 @@ function parsed(input: unknown) {
   }
 }
 
+const list = (items: unknown[]) =>
+  "[\n" + items.map((item) => JSON.stringify(item)).join(",\n") + "\n]\n";
+
+/** What the hub ships and must match, by its path in the hub's folder. */
+export function hubFiles(): Record<string, string> {
+  return {
+    "data/templates.json": JSON.stringify(appTemplates(), null, 1) + "\n",
+    "tests/fixtures/files.json": list(exported()),
+    "tests/fixtures/templates.json": list(filled()),
+  };
+}
+
 export async function rustFiles(): Promise<Record<string, string>> {
   const colours = presets.flatMap((preset) =>
     contrasts.flatMap((contrast) =>
@@ -264,8 +276,6 @@ export async function rustFiles(): Promise<Record<string, string>> {
       })),
     ),
   );
-  const list = (items: unknown[]) =>
-    "[\n" + items.map((item) => JSON.stringify(item)).join(",\n") + "\n]\n";
   return {
     "data/themes.json": list(presets.map(parseTheme)),
     "data/catalog.json": list(catalog),
@@ -278,10 +288,6 @@ export async function rustFiles(): Promise<Record<string, string>> {
         1,
       ) + "\n",
     "data/assigned-fonts.json": JSON.stringify(assignedFonts, null, 1) + "\n",
-    "../themespace-cli/data/templates.json":
-      JSON.stringify(appTemplates(), null, 1) + "\n",
-    "../themespace-cli/tests/fixtures/files.json": list(exported()),
-    "../themespace-cli/tests/fixtures/templates.json": list(filled()),
     "tests/fixtures/colors.json": list(colours),
     "tests/fixtures/image.json": list(
       pictures().map(([name, pixels]) => ({

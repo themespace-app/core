@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { presets } from "../../web/lib/theme";
+import { presets } from "../../lib/theme";
 import { createCatalog, everything, pick, themespace, tinted } from "../src/core/catalog";
 import { snapshot } from "../src/core/css";
 import { readPasted, uploadLink } from "../src/core/link";

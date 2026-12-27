@@ -1,4 +1,4 @@
-//! Colours from a picture. Mirrors `web/lib/palette-tools.ts`, which owns this
+//! Colours from a picture. Mirrors `lib/palette-tools.ts`, which owns this
 //! maths; fixtures written from it hold the two together.
 use std::collections::{BTreeMap, HashMap};
 

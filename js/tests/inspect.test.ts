@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mix, resolve, rgb } from "../../web/lib/theme";
+import { mix, resolve, rgb } from "../../lib/theme";
 import { shadeOf } from "../src/core/inspect";
 import { mine, nord } from "./shared";
 

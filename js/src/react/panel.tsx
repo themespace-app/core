@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { showCode } from "../../../web/lib/codes";
-import type { Appearance, Theme } from "../../../web/lib/theme";
+import { showCode } from "../../../lib/codes";
+import type { Appearance, Theme } from "../../../lib/theme";
 import { copyDraft, createDraft, editDraft } from "../core/draft";
 import { themeLink, uploadLink } from "../core/link";
 import { defaultServer } from "../core/online";

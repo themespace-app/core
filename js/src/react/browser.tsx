@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { Appearance, Theme } from "../../../web/lib/theme";
+import type { Appearance, Theme } from "../../../lib/theme";
 import { explore, savedThemes, type Found as Published } from "../core/online";
 import { search } from "../core/settings";
 import { AccountLine, Offer, SignInStep, Waiting, type Account, type Online } from "./account";

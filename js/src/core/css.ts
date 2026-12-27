@@ -1,5 +1,5 @@
-import { cssVariables, semanticVariables } from "../../../web/lib/exporters";
-import type { Appearance } from "../../../web/lib/theme";
+import { cssVariables, semanticVariables } from "../../../lib/exporters";
+import type { Appearance } from "../../../lib/theme";
 import { worn } from "./controls";
 import { modeOf, nearest, type Mode, type Settings } from "./settings";
 

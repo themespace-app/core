@@ -1,5 +1,5 @@
-import { readCode, showCode } from "../../../web/lib/codes";
-import { parseTheme, type Theme } from "../../../web/lib/theme";
+import { readCode, showCode } from "../../../lib/codes";
+import { parseTheme, type Theme } from "../../../lib/theme";
 
 export const defaultServer = "https://themespace.app";
 /** A theme and the code that stands for it. */

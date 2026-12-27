@@ -1,5 +1,5 @@
-import { canonical, readCode } from "../../../web/lib/codes";
-import { parseTheme, slugify, type Appearance, type Theme } from "../../../web/lib/theme";
+import { canonical, readCode } from "../../../lib/codes";
+import { parseTheme, slugify, type Appearance, type Theme } from "../../../lib/theme";
 import { everything, type Catalog } from "./catalog";
 import { controls, type Changes } from "./controls";
 

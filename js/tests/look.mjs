@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { chromium } from "playwright-core";
-import { presets } from "../../web/lib/theme.ts";
+import { presets } from "../../lib/theme.ts";
 
 const folder = process.argv[2] ?? "look";
 mkdirSync(folder, { recursive: true });

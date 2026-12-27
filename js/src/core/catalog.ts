@@ -1,5 +1,5 @@
-import { readCode } from "../../../web/lib/codes";
-import { parseTheme, presets, type Appearance, type Theme } from "../../../web/lib/theme";
+import { readCode } from "../../../lib/codes";
+import { parseTheme, presets, type Appearance, type Theme } from "../../../lib/theme";
 import shipped from "../../../rust/themespace/data/codes.json";
 import type { Added } from "./settings";
 
@@ -101,7 +101,7 @@ export function createCatalog(
   let loading: Promise<readonly Theme[]> | undefined;
   const load = () =>
     (loading ??= later.size
-      ? import("../../../web/data/catalog.json").then(
+      ? import("../../../data/catalog.json").then(
           (file) => {
             const all = [...themes];
             for (const theme of file.default as unknown as Theme[])

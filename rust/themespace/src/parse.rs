@@ -1,4 +1,4 @@
-//! Mirrors `parseTheme` in `web/lib/theme.ts`, check for check and in the same
+//! Mirrors `parseTheme` in `lib/theme.ts`, check for check and in the same
 //! order, so both refuse the same files with the same words.
 use std::{collections::BTreeMap, sync::LazyLock};
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { canonical } from "../../web/lib/codes";
-import { presets } from "../../web/lib/theme";
+import { canonical } from "../../lib/codes";
+import { presets } from "../../lib/theme";
 import { createCatalog, everything, themespace, tinted } from "../src/core/catalog";
 import { change, controls, valueOf, worn } from "../src/core/controls";
 import {
