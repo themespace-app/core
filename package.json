@@ -12,6 +12,7 @@
     "test": "tsx --test tests/*.test.ts",
     "catalog": "tsx scripts/catalog.ts",
     "fonts": "node scripts/build-fonts.mjs",
+    "plugin": "tsx scripts/plugin.ts",
     "rust:fixtures": "tsx scripts/rust-fixtures.ts"
   },
   "devDependencies": {
