@@ -120,7 +120,7 @@ function mixed(
   return found[0];
 }
 
-function template(target: string, modes: Appearance[]) {
+export function template(target: string, modes: Appearance[]) {
   const theme = sentinel(modes);
   const known = roles(theme);
   const plain = new Set([readableOn("#000000"), readableOn("#ffffff")]);
