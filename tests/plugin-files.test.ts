@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { generateTarget } from "../lib/exporters";
-import { pluginFiles, shippedThemes } from "../lib/plugin-files";
+import { mix, readableOn, resolve, rgb, slugify } from "../lib/theme";
+import { ownTemplates } from "../lib/own-templates";
+import { pluginApps, pluginFiles, shippedThemes } from "../lib/plugin-files";
 
 type Carried = { colors: string[]; themes: { id: string; light?: string; dark?: string }[] };
 
@@ -23,4 +25,65 @@ test("the Neovim plugin wears every theme as the website's file does", () => {
       const theirs = file.content.trim().split("\n").filter((line) => !/^vim\.(o\.background|g\.colors_name)\b/.test(line));
       assert.deepEqual(ours, theirs, `${theme.id} ${mode}`);
     }
+});
+
+/** As a plugin does it: with the row of its table, and nothing else. */
+function fill(text: string, table: string, id: string, mode: "light" | "dark") {
+  const [first, ...rows] = table.trimEnd().split("\n");
+  const names = first.split(" ");
+  const [, name, light, dark, radius] = rows.map((row) => row.split("\t")).find((row) => row[0] === id)!;
+  const halves = { light: light || dark, dark: dark || light };
+  return text.replace(/\{\{(?:(light|dark)\.)?(\w+)(?:\*([\d.]+))?(\|words)?\}\}/g, (_, half, what, times, words) => {
+    if (what === "name") return name;
+    if (what === "mode") return mode;
+    if (what === "radius") return String(Number(radius) * Number(times ?? 1));
+    const at = names.indexOf(what) * 6;
+    assert.ok(at >= 0, what);
+    const color = halves[(half ?? mode) as "light" | "dark"].slice(at, at + 6);
+    return words ? rgb(`#${color}`).join(" ") : color;
+  });
+}
+
+test("every plugin's file is the app's own once it's filled", () => {
+  const websites = { kitty: 0, lazygit: 0, rofi: 0, tmux: 0, wezterm: 0, zellij: 0, sublime: 0, obsidian: 1 };
+  /** What the plugins leave out, or call the same for every theme. */
+  const alike = (text: string, theme: { name: string; author: string }, slug: string) =>
+    text
+      .replaceAll(slug, "themespace")
+      .replace(` by ${theme.author}`, "")
+      .replace(/^author = .*\n/m, "")
+      .split("\n")
+      .filter((line) => !line.includes("Generated with"));
+  for (const app of pluginApps.filter((app) => app !== "neovim")) {
+    const files = pluginFiles(app);
+    const table = Object.entries(files).find(([path]) => path.endsWith("themes.tsv"))![1];
+    const texts = Object.entries(files).filter(([path]) => !path.endsWith("themes.tsv"));
+    for (const theme of shippedThemes())
+      for (const mode of ["light", "dark"] as const) {
+        if (!theme.modes[mode]) continue;
+        const both = texts[0][1].includes("{{light.");
+        if (both && (mode === "light" || !theme.modes.light)) continue;
+        const made = fill(texts[0][1], table, theme.id, mode);
+        assert.ok(!made.includes("{{"), app);
+        let theirs: string;
+        if (app in websites) {
+          const all = generateTarget(theme, app).filter((file) => file.path !== "README.md");
+          const at = both ? websites[app as keyof typeof websites] : all.findIndex((f) => f.path.includes(`-${mode}.`));
+          theirs = all[at].content;
+        } else {
+          const own = ownTemplates[app as keyof typeof ownTemplates];
+          const colors = { light: resolve(theme, theme.modes.light ? "light" : mode), dark: resolve(theme, theme.modes.dark ? "dark" : mode) };
+          theirs = (both ? own.system : own[mode])[0][1].replace(/\{\{(name)(?:\|\w+)?\}\}|\{\{(light|dark)\.([^}|]+)(\|on)?\}\}/g, (_, name, half: "light" | "dark", what: string, on) => {
+            if (name) return theme.name;
+            const c = colors[half] as Record<string, string>;
+            const [a, rest] = what.split("+");
+            const [b, much] = rest?.replace(/^(light|dark)\./, "").split("*") ?? [];
+            const color = rest ? mix(c[a], c[b], Number(much)) : c[a];
+            return on ? readableOn(color) : color;
+          });
+        }
+        const [ours, them] = [made, theirs].map((text) => alike(text, theme, `${slugify(theme.name)}-${mode}`));
+        assert.deepEqual(ours, them, `${app} ${theme.id} ${mode}`);
+      }
+  }
 });
