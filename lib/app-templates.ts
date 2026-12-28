@@ -1,4 +1,5 @@
 import { generateTarget } from "./exporters";
+import { ownTemplates } from "./own-templates";
 import {
   mix,
   parseTheme,
@@ -210,7 +211,7 @@ export function template(target: string, modes: Appearance[]) {
 
 /** By app, then by which appearances it's for. */
 export function appTemplates() {
-  return Object.fromEntries(
+  const made = Object.fromEntries(
     templateTargets.map((target) => [
       target,
       {
@@ -220,4 +221,5 @@ export function appTemplates() {
       },
     ]),
   );
+  return { ...made, ...ownTemplates };
 }
