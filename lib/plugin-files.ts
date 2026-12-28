@@ -1,6 +1,7 @@
 import catalog from "../data/catalog.json";
-import { template } from "./app-templates";
-import { parseTheme, presets, resolve, type Appearance, type Theme } from "./theme.js";
+import { template, templateTargets } from "./app-templates";
+import { ownTemplates } from "./own-templates";
+import { mix, parseTheme, presets, readableOn, resolve, type Appearance, type Theme } from "./theme.js";
 
 /**
  * What the plugins inside other apps carry, so they work without the hub: every theme
@@ -52,6 +53,88 @@ const asked = (text: string) => [
   ...new Set([...text.matchAll(/\{\{(?:light|dark)\.(\w+)/g)].map((found) => found[1])),
 ];
 
+/** A color a template asks for: its name in the table, and what it is in a theme. */
+type Place = { name: string; of: (colors: Record<string, string>) => string };
+
+/**
+ * Every theme as a table, for apps whose language has no JSON: the names of the colors on
+ * the first line, and then a theme each, with its ID, its name, its light and dark half, and
+ * how round it is if the app asks.
+ */
+export function themesTable(places: readonly Place[], hasRadius = false, themes = shippedThemes()): string {
+  const half = (theme: Theme, mode: Appearance) => {
+    if (!theme.modes[mode]) return "";
+    const colors: Record<string, string> = resolve(theme, mode);
+    return places.map(({ of }) => of(colors).slice(1)).join("");
+  };
+  const rows = themes.map((theme) =>
+    [
+      theme.id,
+      theme.name,
+      half(theme, "light"),
+      half(theme, "dark"),
+      ...(hasRadius ? [theme.style.radius] : []),
+    ].join("\t"),
+  );
+  return [places.map(({ name }) => name).join(" "), ...rows, ""].join("\n");
+}
+
+/**
+ * An app's own theme file with a place for each color, and the table to fill it from. A
+ * place is `{{accent}}`, six letters without the `#`, or `{{light.accent}}` in a file that
+ * has both halves. `|words` after it means three numbers, and `{{mode}}` is light or dark.
+ */
+function carried(texts: Files, table = "themes.tsv"): Files {
+  const places = new Map<string, Place>(
+    listed.map((name) => [name, { name, of: (colors) => colors[name] }]),
+  );
+  let mixes = 0;
+  const place = (asked: string, how = ""): string => {
+    const [first, second] = asked.split("+").map((part) => part.replace(/^(light|dark)\./, ""));
+    const key = how === "on" ? `${asked}|on` : second ? `${first}+${second}` : first;
+    if (!places.has(key)) {
+      const [other, weight] = second?.split("*") ?? [];
+      const of: Place["of"] =
+        how === "on"
+          ? (colors) => readableOn(colors[first])
+          : second
+            ? (colors) => mix(colors[first], colors[other], Number(weight))
+            : (colors) => colors[first];
+      const name = how === "on" ? `on_${first}` : second ? `mix${(mixes += 1)}` : first;
+      places.set(key, { name, of });
+    }
+    return places.get(key)!.name;
+  };
+  const files = Object.entries(texts).map(([path, text]) => {
+    const halves = new Set([...text.matchAll(/\{\{(light|dark)\./g)].map((found) => found[1]));
+    const filled = text.replace(
+      /\{\{((light|dark)\.[^}|]+)(?:\|(\w+))?\}\}/g,
+      (_, asked: string, mode: string, how?: string) => {
+        const half = halves.size > 1 ? `${mode}.` : "";
+        const name = place(asked.replaceAll(/\b(light|dark)\./g, ""), how);
+        if (how && !["on", "bare", "words"].includes(how)) throw new Error(`${path} asks for ${how}`);
+        return `${how === "bare" || how === "words" ? "" : "#"}{{${half}${name}${how === "words" ? "|words" : ""}}}`;
+      },
+    );
+    // Whose it is isn't in the table, and it always has the same name in the app.
+    const plain = filled
+      .replace(/ by \{\{author\}\}/, "")
+      .replace(/^author = .*\n/m, "")
+      .replaceAll(/\{\{name\|\w+\}\}/g, "{{name}}")
+      .replaceAll("{{name}} dark", "{{name}} {{mode}}")
+      .replace('"base": "dark"', '"base": "{{mode}}"')
+      .replaceAll(/\{\{slug\}\}(-dark)?/g, "themespace");
+    return [path, plain];
+  });
+  return { ...Object.fromEntries(files), [table]: themesTable([...places.values()], files.some(([, text]) => text.includes("{{radius"))) };
+}
+/** One of an app's files, for one half or both. */
+const fileOf = (app: string, half: "system" | "dark", at = 0): string => {
+  if (Object.hasOwn(ownTemplates, app)) return ownTemplates[app as keyof typeof ownTemplates][half][at][1];
+  if (!(templateTargets as readonly string[]).includes(app) && !["bat", "tmux", "wezterm"].includes(app)) throw new Error(app);
+  return template(app, half === "dark" ? ["dark"] : ["light", "dark"])[at][1];
+};
+
 const apps: Record<string, () => Files> = {
   neovim() {
     const [[, text]] = template("neovim", ["dark"]);
@@ -65,6 +148,19 @@ const apps: Record<string, () => Files> = {
       "lua/themespace/themes.json": themesFile([...new Set([...listed, ...asked(text)])]),
     };
   },
+  claude: () => carried({ "theme.json": fileOf("claude", "dark") }),
+  kitty: () => carried({ "theme.conf": fileOf("kitty", "dark") }),
+  lazygit: () => carried({ "theme.yml": fileOf("lazygit", "dark") }),
+  micro: () => carried({ "theme.micro": fileOf("micro", "dark") }),
+  obsidian: () => carried({ "theme.css": fileOf("obsidian", "system", 1) }),
+  opencode: () => carried({ "theme.json": fileOf("opencode", "system") }),
+  rofi: () => carried({ "theme.rasi": fileOf("rofi", "dark") }),
+  sublime: () => carried({ "theme.sublime-color-scheme": fileOf("sublime", "dark") }),
+  tmux: () => carried({ "theme.conf": fileOf("tmux", "dark") }),
+  vim: () => carried({ "theme.vim": fileOf("vim", "system") }),
+  wezterm: () => carried({ "theme.toml": fileOf("wezterm", "dark") }),
+  yazi: () => carried({ "assets/flavor.toml": fileOf("yazi", "dark"), "assets/tmtheme.xml": fileOf("bat", "dark") }, "assets/themes.tsv"),
+  zellij: () => carried({ "theme.kdl": fileOf("zellij", "dark") }),
 };
 
 export const pluginApps = Object.keys(apps);
