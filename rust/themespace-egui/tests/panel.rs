@@ -456,6 +456,56 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
 }
 
 #[test]
+fn a_star_keeps_a_theme_in_favorites() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Add theme");
+    click(&mut h, "Favorites");
+    h.get_by_label("No favorites yet");
+    click(&mut h, "All");
+    click(&mut h, "Favorite Comfy");
+    let saves = h.state().saves;
+    click(&mut h, "Favorite Dracula");
+    assert_eq!(h.state().saves, saves + 1, "it asks to save");
+    assert!(
+        h.state().settings.uses("comfy", Dark),
+        "a star isn't using it"
+    );
+    click(&mut h, "Favorites");
+    // The window is over the page, which has Comfy too.
+    let shown = |h: &Harness<'_, App>, label: &str| h.query_all_by_label(label).count();
+    assert_eq!([shown(&h, "Comfy"), shown(&h, "Dracula")], [2, 1]);
+    assert_eq!(shown(&h, "Nord"), 0);
+    // It stays until the tab is opened again, so a slip is easy to put right.
+    click(&mut h, "Favorite Dracula");
+    assert!(!h.state().settings.is_favorite("dracula"));
+    assert_eq!(shown(&h, "Dracula"), 1);
+    click(&mut h, "In use");
+    assert_eq!([shown(&h, "Comfy"), shown(&h, "Dracula")], [2, 0]);
+    click(&mut h, "Favorites");
+    assert_eq!([shown(&h, "Comfy"), shown(&h, "Dracula")], [2, 0]);
+}
+
+#[test]
+fn collections_and_light_or_dark_narrow_the_list() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Add theme");
+    click(&mut h, "Collections");
+    click(&mut h, "Gruvbox");
+    assert!(says(&h, "Gruvbox, hard") && !says(&h, "Dracula"));
+    assert!(says(&h, "Gruvbox dark, pale"));
+    click(&mut h, "Light or dark: All");
+    click(&mut h, "Light");
+    assert!(says(&h, "Gruvbox, hard") && !says(&h, "Gruvbox dark, pale"));
+    click(&mut h, "All collections");
+    assert!(says(&h, "Gruvbox") && !says(&h, "Black Metal"));
+    // A search is for themes.
+    type_in(&mut h, "Search themes", "nord");
+    assert!(says(&h, "Nord") && !says(&h, "Classics"));
+}
+
+#[test]
 fn a_change_that_waits_in_the_hub_is_worn_and_not_saved() {
     let mut other = Elsewhere::new("waiting");
     let mut h = harness(Mode::Dark, 1400.0);
@@ -1162,9 +1212,12 @@ mod online {
         assert!(says(&h, "Dracula"));
         click(&mut h, "Mine");
         assert!(asked.lock().unwrap().is_empty(), "nor on opening it");
-        press(&mut h, "Explore");
+        click(&mut h, "Collections");
+        assert!(asked.lock().unwrap().is_empty(), "nor on seeing it");
+        press(&mut h, "Community");
         wait_for(&mut h, "Shared one");
         assert!(!says(&h, "Dracula"));
+        assert!(!says(&h, "Favorite Shared one"), "it isn't here yet");
         press(&mut h, "Use Shared one for dark");
         let settings = &h.state().settings;
         assert!(settings.uses("shared", Dark) && !settings.uses("shared", Light));
@@ -1495,11 +1548,11 @@ mod online {
         h.state_mut().panel.online = false;
         h.run();
         press(&mut h, "Add theme");
-        for online in ["Explore", "Mine", "Sign in"] {
-            assert!(!says(&h, online), "{online}");
-        }
-        click(&mut h, "Added");
-        h.get_by_label("Nothing added yet");
+        assert!(!says(&h, "Sign in"));
+        click(&mut h, "Collections");
+        assert!(says(&h, "Classics") && !says(&h, "Community"));
+        click(&mut h, "Mine");
+        h.get_by_label("No themes of your own yet");
         press(&mut h, "Import");
         type_in(&mut h, "Theme code or link", "kqmx-htzr");
         press(&mut h, "Import theme");
@@ -1594,6 +1647,23 @@ fn pictures() {
         save(&mut h, &format!("{name}-all"));
         click(&mut h, "Mine");
         save(&mut h, &format!("{name}-mine"));
+        click(&mut h, "All");
+        click(&mut h, "Favorite Comfy");
+        click(&mut h, "Favorite Dracula");
+        save(&mut h, &format!("{name}-starred"));
+        click(&mut h, "Favorites");
+        save(&mut h, &format!("{name}-favorites"));
+        click(&mut h, "In use");
+        save(&mut h, &format!("{name}-in-use"));
+        click(&mut h, "Collections");
+        save(&mut h, &format!("{name}-collections"));
+        click(&mut h, "Gruvbox");
+        save(&mut h, &format!("{name}-collection"));
+        click(&mut h, "Light or dark: All");
+        save(&mut h, &format!("{name}-side"));
+        click(&mut h, "Dark");
+        click(&mut h, "Light or dark: Dark");
+        click(&mut h, "All");
         click(&mut h, "Import");
         save(&mut h, &format!("{name}-import"));
         type_in(&mut h, "Theme code or link", "hello");
@@ -1651,6 +1721,8 @@ fn pictures() {
     click(&mut h, "Go back");
     click(&mut h, "Add theme");
     save(&mut h, "narrow-all");
+    click(&mut h, "Collections");
+    save(&mut h, "narrow-collections");
     click(&mut h, "Close");
     click(&mut h, "Create theme");
     save(&mut h, "narrow-corner");
@@ -1669,15 +1741,17 @@ fn pictures() {
         h.state_mut().panel.server = format!("http://{address}");
         h.run();
         press(&mut h, "Add theme");
-        press(&mut h, "Explore");
-        save(&mut h, "explore-loading");
+        press(&mut h, "Collections");
+        save(&mut h, "collections-online");
+        press(&mut h, "Community");
+        save(&mut h, "community-loading");
         drop(silent);
         online::wait_for(&mut h, "Try again");
-        save(&mut h, "explore-failed");
+        save(&mut h, "community-failed");
         h.state_mut().panel.server = online::server().0;
         press(&mut h, "Try again");
         online::wait_for(&mut h, "Shared one");
-        save(&mut h, "explore");
+        save(&mut h, "community");
         let mut h = start(Mode::Dark);
         h.state_mut().panel.server = online::server().0;
         let file = dir.join(format!("login-mine-{}.json", std::process::id()));

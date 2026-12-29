@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod catalog;
+mod collections;
 mod color;
 mod colors;
 mod controls;
@@ -23,6 +24,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::Serialize
 use serde_json::Value;
 
 pub use catalog::Catalog;
+pub use collections::Collection;
 pub use color::Color;
 pub use colors::Colors;
 pub use controls::{CONTROLS, Control, StyleChanges};

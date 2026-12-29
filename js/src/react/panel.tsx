@@ -10,6 +10,7 @@ import {
   insert,
   mainList,
   remove,
+  setFavorite,
   type Settings,
 } from "../core/settings";
 import { AccountButton, count, SignInStep, useAccount } from "./account";
@@ -35,7 +36,7 @@ export type AppearancePanelProps = {
    */
   popup?: boolean;
   /**
-   * Explore, codes and links from ThemeSpace, and uploading. The server is asked only when
+   * Themes people publish, codes and links from ThemeSpace, and uploading. The server is asked only when
    * someone uses one of them.
    */
   online?: boolean;
@@ -84,6 +85,8 @@ export function AppearancePanel({
     () => close(),
     () => setBrowsing((at) => ({ tab: at?.tab ?? "all", importing: true })),
   );
+  // Otherwise every theme is on the first page already.
+  const hasMore = online || catalog.hasMore;
   const heading = useId(),
     panel = useRef<HTMLDivElement>(null),
     file = useRef<HTMLInputElement>(null);
@@ -104,8 +107,7 @@ export function AppearancePanel({
   }
   function browse(tab: Browsing["tab"]) {
     say(undefined);
-    // Everything else is on the first page already.
-    setBrowsing({ tab, importing: !online && !catalog.hasMore });
+    setBrowsing({ tab, importing: !hasMore });
   }
   /** Changes something; what was said before is no longer news. */
   function update(next: Settings) {
@@ -145,6 +147,10 @@ export function AppearancePanel({
       update(remove(settings, theme.id, catalog));
       say({ text: `Removed ${theme.name}.` });
     },
+    ...(hasMore && {
+      star: (theme: Theme, starred: boolean) =>
+        update(setFavorite(settings, theme.id, starred)),
+    }),
     ...(online && {
       copyLink: ({ theme, code }: Card) =>
         void copy(themeLink(server, code!), `Copied a link to ${theme.name}.`),

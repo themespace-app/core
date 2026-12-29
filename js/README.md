@@ -88,6 +88,12 @@ with `readSettings` from `@themespace/react/core`, which never throws.
 
 `@themespace/react/core` works without React, for a panel of your own.
 
+The browser has the same tabs as every list of ThemeSpace themes: All, Favorites,
+Mine, In use and Collections, with a choice of light or dark at the end. Stars and
+the person's own themes are kept in the settings, so they work offline. A tab
+that can't work in an app isn't there: Collections needs a theme of one of them in
+your catalogue, or `online`.
+
 ## Going online
 
 Nothing is requested unless you turn it on:
@@ -96,7 +102,8 @@ Nothing is requested unless you turn it on:
 <AppearancePanel online />
 ```
 
-This adds Explore, codes and links from ThemeSpace, and uploading. They ask
+This adds the Community collection, which is what people publish, codes and links from
+ThemeSpace, and uploading. They ask
 themespace.app, or the `server` you name, and only once someone uses them.
 
 A code for a private theme opens a ThemeSpace window, where its owner can send your

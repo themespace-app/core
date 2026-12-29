@@ -217,10 +217,8 @@ impl AppearancePanel {
     pub(super) fn show_found(&mut self, added: Added, cx: &mut Context<Self>) {
         self.message = None;
         let browser = self.browser.get_or_insert(Browser {
-            tab: Tab::All,
             shown: PAGE,
-            importing: true,
-            found: None,
+            ..Browser::default()
         });
         browser.importing = true;
         browser.found = Some(added);

@@ -21,7 +21,8 @@ use gpui_kit::{
 #[cfg(feature = "online")]
 use themespace::online::{self, Found, Login, SignIn};
 use themespace::{
-    Added, Appearance, CONTROLS, Color, Control, Draft, Mode, Pasted, Settings, Tab, Theme,
+    Added, Appearance, CONTROLS, Collection, Color, Control, Draft, Mode, Pasted, Settings, Tab,
+    Theme,
     hub::{Hub, Keep},
     show_code,
 };
@@ -65,7 +66,7 @@ pub struct AppearancePanel {
     pub library: bool,
     /// The sliders for size, contrast, menus and roundness.
     pub sliders: bool,
-    /// Explore, codes and links from ThemeSpace, signing in and uploading. The
+    /// Themes people publish, codes and links from ThemeSpace, signing in and uploading. The
     /// server is asked only when someone uses one of them.
     #[cfg(feature = "online")]
     pub online: bool,
@@ -137,12 +138,36 @@ enum Message {
 }
 
 /// "Add a theme", while it's open.
+#[derive(Default)]
 struct Browser {
     tab: Tab,
+    /// The open collection. Without one, that tab lists them all.
+    collection: Option<&'static str>,
+    /// Leaves out themes that are only for the other one.
+    side: Option<Appearance>,
+    /// The favorites as the tab was opened, so one that loses its star doesn't jump away.
+    starred: Vec<String>,
     shown: usize,
     importing: bool,
     /// What a code or link turned out to be.
     found: Option<Added>,
+}
+
+impl Browser {
+    /// Looking through what people published.
+    #[cfg(feature = "online")]
+    fn is_published(&self) -> bool {
+        self.tab == Tab::Collections && self.collection == Some(Collection::COMMUNITY)
+    }
+
+    /// Choosing a collection, instead of a theme.
+    fn is_choosing(&self) -> bool {
+        self.tab == Tab::Collections && self.collection.is_none()
+    }
+
+    fn fits(&self, theme: &Theme) -> bool {
+        self.side.is_none_or(|side| theme.palette(side).is_some())
+    }
 }
 
 #[cfg(feature = "online")]
@@ -172,6 +197,8 @@ struct Entry {
     theme: Theme,
     code: Option<String>,
     private: bool,
+    /// On ThemeSpace, and not in this app until someone uses it.
+    is_found: bool,
 }
 
 impl Entry {
@@ -181,6 +208,7 @@ impl Entry {
             theme: theme.clone(),
             code: settings.code(&theme.id).map(str::to_owned),
             private: added.is_some_and(|a| a.private),
+            is_found: false,
         }
     }
 }
@@ -192,6 +220,7 @@ impl From<&Found> for Entry {
             theme: found.theme.clone(),
             code: Some(found.code.clone()),
             private: found.private,
+            is_found: true,
         }
     }
 }
@@ -202,6 +231,7 @@ enum Act {
     Use(Option<Appearance>),
     Customize,
     Edit,
+    Star(bool),
     CopyCode(String),
     #[cfg(feature = "online")]
     CopyLink(String),
@@ -267,8 +297,13 @@ impl AppearancePanel {
                 .rows(7)
                 .placeholder(import::EXAMPLE)
         });
-        subscriptions.push(cx.subscribe(&search, |this, _, event, cx| {
+        subscriptions.push(cx.subscribe(&search, |this, search, event, cx| {
             if matches!(event, InputEvent::Change) {
+                let is_typing = !search.read(cx).value().trim().is_empty();
+                // A search is for themes, not for the names of collections.
+                if is_typing && this.browser.as_ref().is_some_and(Browser::is_choosing) {
+                    this.open_tab(Tab::All, None, cx);
+                }
                 if let Some(browser) = &mut this.browser {
                     browser.shown = PAGE;
                 }

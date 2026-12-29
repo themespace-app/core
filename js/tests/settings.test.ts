@@ -4,6 +4,7 @@ import test from "node:test";
 import { canonical } from "../../lib/codes";
 import { presets } from "../../lib/theme";
 import { createCatalog, everything, themespace, tinted } from "../src/core/catalog";
+import { collections } from "../src/core/collections";
 import { change, controls, valueOf, worn } from "../src/core/controls";
 import {
   copyDraft,
@@ -26,6 +27,7 @@ import {
   readSettings,
   remove,
   search,
+  setFavorite,
   type Settings,
 } from "../src/core/settings";
 import { darkOnly, fixture, fixtureFile, mine, nord } from "./shared";
@@ -99,6 +101,24 @@ test("a theme that's taken shows, whichever half it has", () => {
   assert.equal(adopt(system, { theme: darkOnly("night") }, true).settings.mode, "system");
   assert.equal(adopt(system, { theme: darkOnly("night") }, false).settings.mode, "dark");
   assert.equal(adopt(light, { theme: mine("both") }, true).settings.mode, "light");
+});
+
+test("favorites are kept with the settings", () => {
+  let settings = adding(defaultSettings, mine("mine"));
+  for (const id of ["nord", "mine", "dracula", "nord"]) settings = setFavorite(settings, id, true);
+  settings = setFavorite(settings, "dracula", false);
+  settings = readSettings(JSON.parse(JSON.stringify(settings)));
+  assert.deepEqual(settings.favorites, ["nord", "mine"], "the last starred first");
+  assert.deepEqual(remove(settings, "mine").favorites, ["nord"]);
+  const { favorites: _, ...older } = settings;
+  assert.deepEqual(readSettings(older).favorites, []);
+  assert.deepEqual(readSettings({ ...older, favorites: ["nord", 3, "nord"] }).favorites, ["nord"]);
+});
+
+test("a catalogue has the collections of its own themes", () => {
+  const names = (themes: (typeof nord)[]) => collections(themes).map((c) => c.name);
+  assert.deepEqual(names([nord]), ["Classics"]);
+  assert.deepEqual(names([mine("house", { author: "Ada" })]), []);
 });
 
 test("removing the theme in use falls back", () => {

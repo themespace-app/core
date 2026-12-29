@@ -38,6 +38,9 @@ pub struct Settings {
     pub(crate) dark: Theme,
     #[serde(default)]
     pub(crate) added: Vec<Added>,
+    /// The IDs of the themes with a star, the last starred first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) favorites: Vec<String>,
     /// There while this app shares its themes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) seen: Option<Seen>,
@@ -51,6 +54,7 @@ impl Default for Settings {
             light: Catalog::fallback(Appearance::Light).clone(),
             dark: Catalog::fallback(Appearance::Dark).clone(),
             added: Vec::new(),
+            favorites: Vec::new(),
             seen: None,
         }
     }
@@ -99,6 +103,19 @@ impl Settings {
     /// The themes this person made or added.
     pub fn added(&self) -> &[Added] {
         &self.added
+    }
+
+    /// Whether this theme has a star.
+    pub fn is_favorite(&self, id: &str) -> bool {
+        self.favorites.iter().any(|starred| starred == id)
+    }
+
+    /// Gives a theme a star, or takes it away.
+    pub fn set_favorite(&mut self, id: &str, starred: bool) {
+        self.favorites.retain(|other| other != id);
+        if starred {
+            self.favorites.insert(0, id.to_owned());
+        }
     }
 
     /// The themes to show before someone looks for more: the featured ones,
@@ -268,6 +285,11 @@ impl Settings {
                 theme.id = new.to_owned();
             }
         }
+        for starred in &mut self.favorites {
+            if starred == id {
+                *starred = new.to_owned();
+            }
+        }
     }
 
     /// Removes an added theme. Wherever it was in use, the catalogue's first
@@ -278,6 +300,7 @@ impl Settings {
         if self.added.len() == before {
             return;
         }
+        self.set_favorite(id, false);
         for (slot, appearance) in [
             (&mut self.light, Appearance::Light),
             (&mut self.dark, Appearance::Dark),

@@ -1,7 +1,9 @@
+import tinted from "../../data/catalog.json";
 import { extraRoles, presets, resolve, type Theme } from "../../lib/theme";
+import { collections } from "../src/core/collections";
 import { change, controls, worn } from "../src/core/controls";
 import { editDraft, groups, roles, setColor } from "../src/core/draft";
-import { add, adopt, choose, defaultSettings } from "../src/core/settings";
+import { add, adopt, choose, defaultSettings, setFavorite } from "../src/core/settings";
 
 export const fixtureFile = new URL(
   "../../rust/themespace/tests/fixtures/settings.json",
@@ -24,6 +26,7 @@ const withOnly = (halves: readonly ("light" | "dark")[]) =>
 export function fixture(): string {
   let settings = add(defaultSettings, { theme: mine("mine"), code: "KQMXHTZR", private: true }).settings;
   settings = choose(settings, presets.find((t) => t.id === "dracula")!, "light");
+  settings = setFavorite(setFavorite(settings, "nord", true), "mine", true);
   settings = { ...settings, mode: "dark" };
   for (const control of controls)
     settings = change(settings, control, control.min + control.step);
@@ -45,6 +48,10 @@ export function fixture(): string {
         },
         controls: controls.map(({ key: _, ...control }) => control),
         groups,
+        // Every collection of what ThemeSpace ships, with its themes' IDs.
+        collections: collections([...presets, ...(tinted as unknown as Theme[])]).map(
+          ({ name, themes }) => [name, themes.map((t) => t.id).join(" ")],
+        ),
         // Which mode an app is in after taking a theme with these halves.
         adopted: ([["light"], ["dark"], ["light", "dark"]] as const).flatMap((halves) =>
           (["system", "light", "dark"] as const).flatMap((mode) =>

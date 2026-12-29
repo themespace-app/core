@@ -86,12 +86,43 @@ impl AppearancePanel {
             });
         let focus = cx.theme().ring;
         let actions = self.library.then(|| self.actions(entry, cx));
+        // Without the browser there's nowhere to see them.
+        let has_star = self.library && self.has_more() && !entry.is_found;
+        let star = has_star.then(|| {
+            let on = settings(cx).is_favorite(&theme.id);
+            let entry = entry.clone();
+            let (picture, hint) = match on {
+                true => (icon::starred(), "Take out of favorites"),
+                false => (icon::star(), "Add to favorites"),
+            };
+            let (own, muted) = (cx.theme().foreground, cx.theme().muted_foreground);
+            let color = if on { own } else { muted };
+            let star = icon_button(
+                id("-star"),
+                picture.text_color(color),
+                hint,
+                format!("Favorite {}", theme.name),
+            )
+            .toggled(on)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.act(&entry, Act::Star(!on), window, cx);
+            }));
+            // Using it isn't choosing the theme.
+            div()
+                .id(id("-corner"))
+                .absolute()
+                .top(px(4.))
+                .right(px(4.))
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .child(star)
+        });
         let card = v_flex()
             .id(id(""))
             .role(Kind::Button)
             .aria_label(theme.name.clone())
             .aria_selected(both)
             .tab_index(0)
+            .relative()
             .min_w_0()
             .pt_3()
             .pb_2()
@@ -112,7 +143,8 @@ impl AppearancePanel {
                     .gap_1()
                     .child(name)
                     .children(actions),
-            );
+            )
+            .children(star);
         let entry = entry.clone();
         div().min_w_0().child(
             card.on_click(cx.listener(move |this, _, window, cx| {
@@ -120,6 +152,76 @@ impl AppearancePanel {
             }))
             .test_support(),
         )
+    }
+
+    /// A collection with its first few themes, one over the other.
+    pub(super) fn collection(
+        &mut self,
+        name: &'static str,
+        themes: &[&Theme],
+        side: Option<Appearance>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let few = themes.iter().take(4).enumerate();
+        let circles: Vec<_> = few
+            .filter_map(|(i, theme)| {
+                let shown = side.unwrap_or(theme.nearest(Appearance::Dark));
+                let image = self.circles.get(theme, shown)?;
+                Some(
+                    div()
+                        .p(px(2.))
+                        .rounded_full()
+                        .bg(cx.theme().background)
+                        .when(i > 0, |d| d.ml(px(-18.)))
+                        .child(gpui_kit::img(image).size(px(44.))),
+                )
+            })
+            .collect();
+        let about = match themes.len() {
+            0 => "Published on ThemeSpace".to_owned(),
+            n => account::themes(n),
+        };
+        let (muted, focus) = (cx.theme().muted_foreground, cx.theme().ring);
+        let globe = themes
+            .is_empty()
+            .then(|| icon::globe().with_size(px(32.)).text_color(muted));
+        v_flex()
+            .id(SharedString::from(format!("collection-{name}")))
+            .role(Kind::Button)
+            .aria_label(name)
+            .tab_index(0)
+            .min_w_0()
+            .p_3()
+            .gap_2()
+            .rounded(cx.theme().radius_lg)
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().secondary.opacity(0.4))
+            .hover(|d| d.bg(cx.theme().secondary))
+            .focus_visible(|d| d.border_color(focus))
+            .cursor_pointer()
+            .child(
+                h_flex()
+                    .h(px(56.))
+                    .justify_center()
+                    .children(circles)
+                    .children(globe),
+            )
+            .child(
+                v_flex()
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(FontWeight::MEDIUM)
+                            .truncate()
+                            .child(name),
+                    )
+                    .child(div().text_xs().text_color(muted).truncate().child(about)),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.open_tab(Tab::Collections, Some(name), cx);
+            }))
+            .test_support()
     }
 
     /// A theme someone brought: its circles, name and author.
@@ -287,6 +389,7 @@ impl AppearancePanel {
                     self.open_editor(draft, window, cx);
                 }
             }
+            Act::Star(on) => self.change(cx, |s| s.set_favorite(&theme.id, on)),
             Act::CopyCode(code) => {
                 let code = show_code(&code);
                 let text = format!("Copied {code}, the code for {}.", theme.name);

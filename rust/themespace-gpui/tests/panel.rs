@@ -1043,7 +1043,8 @@ mod online {
         let app = open(Mode::Dark, cx);
         connect(&app, address, cx);
         app.click("Add theme", cx);
-        app.click("Explore", cx);
+        app.click("Collections", cx);
+        app.click("Community", cx);
         app.click("Use Shared one for dark", cx);
         cx.update(|cx| {
             let settings = settings(cx);
@@ -1370,7 +1371,8 @@ mod online {
     fn explore_says_when_it_cannot_connect(cx: &mut TestAppContext) {
         let app = open(Mode::Dark, cx);
         app.click("Add theme", cx);
-        app.click("Explore", cx);
+        app.click("Collections", cx);
+        app.click("Community", cx);
         let problem = "Couldn't reach ThemeSpace. Check your connection and try again.";
         assert!(app.shows(problem, cx));
         assert!(app.shows("Try again", cx));
@@ -1381,11 +1383,11 @@ mod online {
         let app = open(Mode::Dark, cx);
         app.panel.update(cx, |panel, _| panel.online = false);
         app.click("Add theme", cx);
-        for online in ["Explore", "Mine", "Sign in"] {
-            assert!(!app.shows(online, cx), "{online}");
-        }
-        app.click("Added", cx);
-        assert!(app.shows("Nothing added yet", cx));
+        assert!(!app.shows("Sign in", cx));
+        app.click("Collections", cx);
+        assert!(app.shows("Classics", cx) && !app.shows("Community", cx));
+        app.click("Mine", cx);
+        assert!(app.shows("No themes of your own yet", cx));
         app.click("Import", cx);
         app.fill("Theme code or link", "kqmx-htzr", cx);
         app.click("Import theme", cx);
@@ -1407,6 +1409,49 @@ mod online {
         app.click("Copy Carried as JSON", cx);
         assert!(app.shows("Copied Carried as JSON.", cx));
     }
+}
+
+#[gpui_kit::test]
+fn a_star_keeps_a_theme_in_favorites(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.click("Add theme", cx);
+    app.click("Favorites", cx);
+    assert!(app.shows("No favorites yet", cx));
+    app.click("All", cx);
+    let saves = app.saves.get();
+    app.click("Favorite Dracula", cx);
+    assert_eq!(app.saves.get(), saves + 1, "it asks to save");
+    cx.update(|cx| assert!(!settings(cx).uses("dracula", Dark), "a star isn't using it"));
+    app.click("Favorites", cx);
+    assert!(app.shows("Dracula", cx) && !app.shows("Nord", cx));
+    // It stays until the tab is opened again, so a slip is easy to put right.
+    app.click("Favorite Dracula", cx);
+    assert!(app.shows("Dracula", cx));
+    app.click("In use", cx);
+    assert!(!app.shows("Dracula", cx));
+    app.click("Favorites", cx);
+    assert!(app.shows("No favorites yet", cx));
+}
+
+#[gpui_kit::test]
+fn collections_and_light_or_dark_narrow_the_list(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    // Its tiles are called Light and Dark too.
+    app.panel.update(cx, |panel, _| panel.modes = false);
+    app.click("Add theme", cx);
+    app.click("Collections", cx);
+    app.click("Gruvbox", cx);
+    assert!(app.shows("Gruvbox, hard", cx) && !app.shows("Dracula", cx));
+    assert!(app.shows("Gruvbox dark, pale", cx));
+    app.click("Light or dark: All", cx);
+    app.click("Light", cx);
+    assert!(app.shows("Gruvbox, hard", cx) && !app.shows("Gruvbox dark, pale", cx));
+    app.click("All collections", cx);
+    assert!(app.shows("Gruvbox", cx) && !app.shows("Black Metal", cx));
+    // A search is for themes.
+    app.click("Search themes", cx);
+    app.press("n", cx);
+    assert!(app.shows("Nord", cx) && !app.shows("Classics", cx));
 }
 
 /// A folder to share through, and another app in it.

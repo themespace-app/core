@@ -1,4 +1,4 @@
-use crate::{Catalog, Settings, Theme};
+use crate::{Appearance, Catalog, Settings, Theme};
 use unicode_normalization::{UnicodeNormalization as _, char::is_combining_mark};
 
 /// The letters of a theme code: no digits and no vowels, so nothing looks
@@ -50,40 +50,68 @@ fn plain(text: &str) -> String {
     parts.collect::<String>().to_lowercase()
 }
 
-/// The lists of a theme browser.
+/// The lists of a theme browser, in the order it shows them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Tab {
     /// Every theme in the app.
     #[default]
     All,
+    /// The ones with a star, the last starred first.
+    Favorites,
     /// The ones this person made or added.
     Mine,
-    /// Published on ThemeSpace.
-    Explore,
+    /// The ones for light and dark.
+    InUse,
+    /// Themes that belong together: see [`Collection`](crate::Collection).
+    Collections,
 }
 
 impl Tab {
-    pub const EVERY: [Tab; 3] = [Tab::All, Tab::Mine, Tab::Explore];
+    pub const EVERY: [Tab; 5] = [
+        Tab::All,
+        Tab::Favorites,
+        Tab::Mine,
+        Tab::InUse,
+        Tab::Collections,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Tab::All => "All",
+            Tab::Favorites => "Favorites",
             Tab::Mine => "Mine",
-            Tab::Explore => "Explore",
+            Tab::InUse => "In use",
+            Tab::Collections => "Collections",
         }
     }
 }
 
 impl Settings {
-    /// The themes in this app that match a search: the first of its
-    /// catalogue, the person's own, then the rest. `Explore` has none, because those are online.
+    /// The themes in this app that match a search: for `All`, the first of its
+    /// catalogue, the person's own, then the rest. `Collections` has none of its
+    /// own; [`Collection::all`](crate::Collection::all) has them.
     pub fn search(&self, tab: Tab, query: &str) -> Vec<&Theme> {
         let mine = self.added().iter().map(|a| &a.theme);
-        let (first, rest) = Catalog::split();
         let list: Vec<&Theme> = match tab {
-            Tab::All => first.iter().chain(mine).chain(rest).collect(),
+            Tab::All => {
+                let (first, rest) = Catalog::split();
+                first.iter().chain(mine).chain(rest).collect()
+            }
+            Tab::Favorites => self
+                .favorites
+                .iter()
+                .filter_map(|id| self.find(id))
+                .collect(),
             Tab::Mine => mine.collect(),
-            Tab::Explore => Vec::new(),
+            Tab::InUse => {
+                let light = self.theme(Appearance::Light);
+                let dark = self.theme(Appearance::Dark);
+                match light.id == dark.id {
+                    true => vec![light],
+                    false => vec![light, dark],
+                }
+            }
+            Tab::Collections => Vec::new(),
         };
         list.into_iter().filter(|t| t.matches(query)).collect()
     }

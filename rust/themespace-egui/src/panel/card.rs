@@ -14,20 +14,9 @@ impl AppearancePanel {
         browsing: bool,
     ) -> Option<(usize, Act)> {
         let mut done = None;
-        let gap = 10.0;
-        let width = ui.available_width();
-        let columns = (((width + gap) / (CARD_WIDTH + gap)) as usize).max(1);
-        let card_width = (width - gap * (columns - 1) as f32) / columns as f32;
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing = vec2(gap, gap);
-            for (row, themes) in list.chunks(columns).enumerate() {
-                ui.horizontal(|ui| {
-                    for (column, entry) in themes.iter().enumerate() {
-                        if let Some(act) = self.card(ui, settings, entry, card_width, browsing) {
-                            done = Some((row * columns + column, act));
-                        }
-                    }
-                });
+        rows(ui, list.len(), |ui, i, width| {
+            if let Some(act) = self.card(ui, settings, &list[i], width, browsing) {
+                done = Some((i, act));
             }
         });
         done
@@ -101,6 +90,13 @@ impl AppearancePanel {
                 act = Some(Act::Use(Some(appearance)));
             }
         }
+        // Without the browser there's nowhere to see them.
+        if self.library && self.has_more() && !entry.is_found {
+            let on = settings.is_favorite(&theme.id);
+            if star(ui, rect, theme, on).clicked() {
+                act = Some(Act::Star(!on));
+            }
+        }
         let below = Rect::from_min_max(
             pos2(rect.left() + 12.0, rect.top() + 12.0 + ring + 6.0),
             rect.max - vec2(8.0, 8.0),
@@ -169,6 +165,7 @@ impl AppearancePanel {
                     self.open_editor(draft, ui);
                 }
             }
+            Act::Star(on) => settings.set_favorite(&theme.id, on),
             Act::CopyCode(code) => {
                 let code = show_code(&code);
                 ui.ctx().copy_text(code.clone());
@@ -203,6 +200,118 @@ impl AppearancePanel {
             }
         }
     }
+}
+
+/// Cards in as many columns as fit. `card` gets which one, and how wide it is.
+pub(super) fn rows(ui: &mut Ui, count: usize, mut card: impl FnMut(&mut Ui, usize, f32)) {
+    let gap = 10.0;
+    let width = ui.available_width();
+    let columns = (((width + gap) / (CARD_WIDTH + gap)) as usize).max(1);
+    let card_width = (width - gap * (columns - 1) as f32) / columns as f32;
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = vec2(gap, gap);
+        for first in (0..count).step_by(columns) {
+            ui.horizontal(|ui| {
+                for i in first..count.min(first + columns) {
+                    card(ui, i, card_width);
+                }
+            });
+        }
+    });
+}
+
+/// A collection with its first few themes, one over the other.
+pub(super) fn collection(
+    ui: &mut Ui,
+    name: &str,
+    themes: &[&Theme],
+    side: Option<Appearance>,
+    width: f32,
+) -> Response {
+    let (rect, card) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT - 6.0), Sense::click());
+    card.widget_info(|| WidgetInfo::labeled(Kind::Button, true, name));
+    if !ui.is_rect_visible(rect) {
+        return card;
+    }
+    let visuals = ui.visuals();
+    let edge = match card.has_focus() {
+        true => visuals.widgets.active.bg_stroke,
+        false => visuals.widgets.noninteractive.bg_stroke,
+    };
+    let lit = card.hovered() || card.has_focus();
+    let fill = look::raised(ui, if lit { 0.05 } else { 0.02 });
+    let painter = ui.painter();
+    painter.rect(rect, look::corner(ui), fill, edge, StrokeKind::Inside);
+    let middle = rect.center_top() + vec2(0.0, 12.0 + 28.0);
+    if themes.is_empty() {
+        icon::paint(
+            painter,
+            middle,
+            32.0,
+            icon::GLOBE,
+            visuals.weak_text_color(),
+        );
+    }
+    let (size, step) = (44.0, 30.0);
+    let few = &themes[..themes.len().min(4)];
+    for (i, theme) in few.iter().enumerate() {
+        let x = (i as f32 - (few.len() - 1) as f32 / 2.0) * step;
+        let area = Rect::from_center_size(middle + vec2(x, 0.0), Vec2::splat(size));
+        painter.circle_filled(area.center(), size / 2.0 + 2.0, visuals.panel_fill);
+        let shown = side.unwrap_or(theme.nearest(Appearance::Dark));
+        picture::circle(painter, area, theme, shown);
+    }
+    let about = match themes.len() {
+        0 => "Published on ThemeSpace".to_owned(),
+        n => account::themes(n),
+    };
+    let color = visuals.text_color();
+    let mut at = rect.left_top() + vec2(12.0, 12.0 + 56.0 + 8.0);
+    for text in [
+        look::strong(name).variation(b"wght", 500.0),
+        RichText::new(about).small().weak(),
+    ] {
+        let wrap = Some(egui::TextWrapMode::Truncate);
+        let text = egui::WidgetText::from(text);
+        let line = text.into_galley(ui, wrap, width - 20.0, TextStyle::Body);
+        let next = at.y + line.size().y;
+        ui.painter().galley(at, line, color);
+        at.y = next;
+    }
+    card
+}
+
+/// In a card's corner: whether it's one of their favorites.
+fn star(ui: &Ui, card: Rect, theme: &Theme, on: bool) -> Response {
+    let area = Rect::from_center_size(card.right_top() + vec2(-16.0, 16.0), Vec2::splat(23.0));
+    let star = ui.interact(
+        area,
+        ui.scope_id().with(("star", &theme.id)),
+        Sense::click(),
+    );
+    let label = format!("Favorite {}", theme.name);
+    star.widget_info(|| WidgetInfo::selected(Kind::Button, true, on, &label));
+    let lit = star.hovered() || star.has_focus();
+    let visuals = ui.visuals();
+    if lit {
+        let radius = visuals.widgets.inactive.corner_radius;
+        ui.painter()
+            .rect_filled(area, radius, look::raised(ui, 0.1));
+        if star.has_focus() {
+            let edge = visuals.widgets.active.bg_stroke;
+            ui.painter()
+                .rect_stroke(area, radius, edge, StrokeKind::Inside);
+        }
+    }
+    let color = match lit || on {
+        true => visuals.text_color(),
+        false => visuals.weak_text_color(),
+    };
+    icon::star(ui.painter(), area.center(), 15.0, on, color);
+    star.on_hover_text(match on {
+        true => "Take out of favorites",
+        false => "Add to favorites",
+    })
 }
 
 /// A theme someone brought: its circles, name and author.

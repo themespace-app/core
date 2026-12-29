@@ -357,21 +357,33 @@ mod linux {
             picture.choose("Add theme");
             picture.choose("Mine");
             picture.save(&format!("{name}-mine"));
+            picture.choose("All");
+            picture.choose("Favorite Dracula");
+            picture.save(&format!("{name}-starred"));
+            picture.choose("Favorites");
+            picture.save(&format!("{name}-favorites"));
+            picture.choose("Collections");
+            picture.save(&format!("{name}-collections"));
+            picture.choose("Gruvbox");
+            picture.choose("Light or dark: All");
+            picture.save(&format!("{name}-side"));
+            picture.choose("Light or dark: All");
             // Nothing listens there.
             picture.panel.update(&mut picture.cx, |panel, _| {
                 panel.server = "http://127.0.0.1:1".to_owned();
             });
-            picture.choose("Explore");
-            picture.save(&format!("{name}-explore-failed"));
+            picture.choose("Collections");
+            picture.choose("Community");
+            picture.save(&format!("{name}-community-failed"));
             let address = server();
             picture
                 .panel
                 .update(&mut picture.cx, |panel, _| panel.server = address);
             // Drawn before the answer is read.
             picture.click("Try again");
-            picture.save(&format!("{name}-explore-loading"));
+            picture.save(&format!("{name}-community-loading"));
             picture.settle();
-            picture.save(&format!("{name}-explore"));
+            picture.save(&format!("{name}-community"));
             let address = refusing_server();
             let file = folder.join(format!("login-{}.json", std::process::id()));
             let saved = format!(r#"{{"server":"{address}","token":"old","name":"Ada"}}"#);

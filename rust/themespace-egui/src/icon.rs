@@ -1,5 +1,7 @@
 //! Lucide's icons (ISC) as lines, so an app needs no icon font.
-use egui::{Color32, Painter, Pos2, Shape, Stroke, epaint::PathStroke, pos2, vec2};
+use std::f32::consts::PI;
+
+use egui::{Color32, Painter, Pos2, Shape, Stroke, Vec2, epaint::PathStroke, pos2, vec2};
 
 /// Lines on a square 24 wide, in tenths.
 pub(crate) type Icon = &'static [&'static [[u8; 2]]];
@@ -428,6 +430,49 @@ pub(crate) const MORE: Icon = &[
     ],
 ];
 
+/// What's online.
+pub(crate) const GLOBE: Icon = &[
+    &[
+        [220, 120],
+        [212, 158],
+        [191, 191],
+        [158, 212],
+        [120, 220],
+        [82, 212],
+        [49, 191],
+        [28, 158],
+        [20, 120],
+        [28, 82],
+        [49, 49],
+        [82, 28],
+        [120, 20],
+        [158, 28],
+        [191, 49],
+        [212, 82],
+        [220, 120],
+    ],
+    &[
+        [160, 120],
+        [157, 158],
+        [148, 191],
+        [135, 212],
+        [120, 220],
+        [105, 212],
+        [92, 191],
+        [83, 158],
+        [80, 120],
+        [83, 82],
+        [92, 49],
+        [105, 28],
+        [120, 20],
+        [135, 28],
+        [148, 49],
+        [157, 82],
+        [160, 120],
+    ],
+    &[[20, 120], [220, 120]],
+];
+
 pub(crate) fn paint(painter: &Painter, center: Pos2, side: f32, icon: Icon, color: Color32) {
     let at = |[x, y]: [u8; 2]| {
         let [x, y] = [x, y].map(|v| (f32::from(v) / 240.0 - 0.5) * side);
@@ -449,4 +494,24 @@ pub(crate) fn paint(painter: &Painter, center: Pos2, side: f32, icon: Icon, colo
             }
         }
     }
+}
+
+pub(crate) fn star(painter: &Painter, center: Pos2, side: f32, filled: bool, color: Color32) {
+    let points = (0..10).map(|i| {
+        let far = side * if i % 2 == 0 { 0.44 } else { 0.2 };
+        let way = Vec2::angled(i as f32 * PI / 5.0 - PI / 2.0);
+        center + vec2(0.0, side * 0.03) + way * far
+    });
+    let points: Vec<Pos2> = points.collect();
+    if filled {
+        // A star isn't convex, so it's filled from its middle.
+        for i in 0..10 {
+            let part = vec![center, points[i], points[(i + 1) % 10]];
+            painter.add(Shape::convex_polygon(part, color, Stroke::new(0.6, color)));
+        }
+    }
+    painter.add(Shape::closed_line(
+        points,
+        Stroke::new((side / 12.0).max(1.2), color),
+    ));
 }

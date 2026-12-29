@@ -1,8 +1,8 @@
 use themespace::{
     Added,
     Appearance::{Dark, Light},
-    CONTROLS, Catalog, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview, read_code,
-    show_code, theme_link, upload_link,
+    CONTROLS, Catalog, Collection, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview,
+    read_code, show_code, theme_link, upload_link,
 };
 
 fn nord() -> Theme {
@@ -211,18 +211,51 @@ fn codes_are_read_however_someone_types_them() {
 fn search_looks_at_names_and_authors() {
     let mut settings = Settings::default();
     settings.add(mine("mine"), None);
-    let ids = |tab, query| -> Vec<String> {
+    let ids = |settings: &Settings, tab, query| -> Vec<String> {
         settings
             .search(tab, query)
             .iter()
             .map(|t| t.id.clone())
             .collect()
     };
-    assert_eq!(ids(Tab::Mine, ""), ["mine"]);
-    assert_eq!(ids(Tab::All, "").len(), Theme::all().len() + 1);
-    assert_eq!(ids(Tab::All, "MOCHA cat"), ["catppuccin-mocha"]);
-    assert!(ids(Tab::All, "Bram de Haan").len() >= 10, "by author");
-    assert!(ids(Tab::All, "no such theme").is_empty());
+    assert_eq!(ids(&settings, Tab::Mine, ""), ["mine"]);
+    assert_eq!(ids(&settings, Tab::All, "").len(), Theme::all().len() + 1);
+    assert_eq!(ids(&settings, Tab::All, "MOCHA cat"), ["catppuccin-mocha"]);
+    assert!(
+        ids(&settings, Tab::All, "Bram de Haan").len() >= 10,
+        "by author"
+    );
+    assert!(ids(&settings, Tab::All, "no such theme").is_empty());
+    assert_eq!(
+        ids(&settings, Tab::InUse, ""),
+        ["mine"],
+        "once, though it's for both"
+    );
+    settings.choose_for("nord", Light);
+    assert_eq!(ids(&settings, Tab::InUse, ""), ["nord", "mine"]);
+}
+
+#[test]
+fn favorites_are_kept_with_the_settings() {
+    let mut settings = Settings::default();
+    let plain = serde_json::to_string(&settings).unwrap();
+    assert!(!plain.contains("favorites"), "older files read the same");
+    settings.insert(mine("mine"), None);
+    for id in ["nord", "mine", "dracula", "nord"] {
+        settings.set_favorite(id, true);
+    }
+    settings.set_favorite("dracula", false);
+    let saved = serde_json::to_string(&settings).unwrap();
+    let mut settings: Settings = serde_json::from_str(&saved).unwrap();
+    let ids = |settings: &Settings| -> Vec<String> {
+        let list = settings.search(Tab::Favorites, "");
+        list.iter().map(|t| t.id.clone()).collect()
+    };
+    assert_eq!(ids(&settings), ["nord", "mine"], "the last starred first");
+    assert!(settings.is_favorite("nord") && !settings.is_favorite("dracula"));
+    settings.remove("mine");
+    assert!(!settings.is_favorite("mine"));
+    assert_eq!(ids(&settings), ["nord"]);
 }
 
 #[test]
@@ -322,6 +355,14 @@ fn the_react_package_and_this_crate_agree() {
     let ours: serde_json::Value = serde_json::from_str(&written(&settings)).unwrap();
     assert_eq!(ours, file["settings"]);
     assert_eq!(settings.code("mine"), Some("KQMXHTZR"));
+    let collections: Vec<_> = Collection::all()
+        .iter()
+        .map(|c| {
+            let ids: Vec<_> = c.themes.iter().map(|t| t.id.as_str()).collect();
+            serde_json::json!([c.name, ids.join(" ")])
+        })
+        .collect();
+    assert_eq!(serde_json::Value::from(collections), file["collections"]);
     for (appearance, name) in [(Light, "light"), (Dark, "dark")] {
         let colors: serde_json::Value = settings
             .colors(appearance)

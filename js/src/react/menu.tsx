@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Check } from "./icons";
 
 export type MenuItem = {
   label: string;
@@ -8,6 +9,8 @@ export type MenuItem = {
   disabled?: boolean;
   /** A line above it. */
   apart?: boolean;
+  /** Whether it's the chosen one, in a menu to choose from. */
+  on?: boolean;
 };
 
 /** A button with a menu. The browser's popover keeps it above everything and closes it. */
@@ -97,7 +100,8 @@ export function Menu({
             {item.run ? (
               <button
                 type="button"
-                role="menuitem"
+                role={item.on === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={item.on}
                 tabIndex={-1}
                 disabled={item.disabled}
                 className={item.danger ? "tsp-danger" : undefined}
@@ -107,6 +111,7 @@ export function Menu({
                 }}
               >
                 {item.label}
+                {item.on && <Check />}
               </button>
             ) : (
               <p>{item.label}</p>

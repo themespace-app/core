@@ -37,6 +37,12 @@ the theme first; either way nothing is saved until someone presses **Keep** or
 **Add**. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.
 
+The browser has the same tabs as every list of ThemeSpace themes: All, Favorites,
+Mine, In use and Collections, with a choice of light or dark at the end. Stars and
+the person's own themes are kept in `Settings`, so they work offline. A tab
+that can't work in an app isn't there: Collections needs a theme of one of them in
+your catalogue, or `online`.
+
 The editor sits in the bottom right corner, and `show_editor` keeps it there while
 people visit your other pages to see the theme. It does the same for the bar that
 keeps a theme they're trying. It can fill the window, or be
@@ -71,7 +77,7 @@ The first theme is the one people start with.
 ## Offline and online
 
 Out of the box nothing here uses the network; there's no code for it. The `online`
-feature adds Explore, codes and links from themespace.app, the themes of the person's
+feature adds the Community collection, which is what people publish, codes and links from themespace.app, the themes of the person's
 own account, links to share, and uploading:
 
 ```toml
