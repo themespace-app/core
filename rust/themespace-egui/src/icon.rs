@@ -430,6 +430,7 @@ pub(crate) const MORE: Icon = &[
     ],
 ];
 
+pub(crate) const CHECK: Icon = &[&[[200, 60], [90, 170], [40, 120]]];
 /// What's online.
 pub(crate) const GLOBE: Icon = &[
     &[
@@ -509,6 +510,7 @@ pub(crate) fn star(painter: &Painter, center: Pos2, side: f32, filled: bool, col
             let part = vec![center, points[i], points[(i + 1) % 10]];
             painter.add(Shape::convex_polygon(part, color, Stroke::new(0.6, color)));
         }
+        return;
     }
     painter.add(Shape::closed_line(
         points,

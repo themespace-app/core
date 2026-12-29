@@ -492,7 +492,14 @@ fn sides(ui: &mut Ui, side: &mut Option<Appearance>) -> bool {
     Popup::menu(&button).show(|ui| {
         ui.set_min_width(110.0);
         for choice in [None, Some(Appearance::Light), Some(Appearance::Dark)] {
-            let row = ui.selectable_label(*side == choice, side_name(choice));
+            let (on, name) = (*side == choice, side_name(choice));
+            let row = ui.button(name);
+            row.widget_info(|| WidgetInfo::selected(Kind::Button, true, on, name));
+            if on {
+                let at = row.rect.right_center() - vec2(12.0, 0.0);
+                let color = ui.visuals().text_color();
+                icon::paint(ui.painter(), at, 13.0, icon::CHECK, color);
+            }
             if row.clicked() {
                 *side = choice;
                 chosen = true;
