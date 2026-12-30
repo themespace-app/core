@@ -19,7 +19,7 @@ import { cardOf, Cards, type Actions, type Card } from "./cards";
 import { InlineEditor } from "./editor";
 import { Add, Create } from "./icons";
 import { Modes, Sliders } from "./main";
-import { useSession, useStore, useThemeSpace } from "./provider";
+import { useBeforePaint, useSession, useStore, useThemeSpace } from "./provider";
 
 export type AppearancePanelProps = {
   /** The System, Light and Dark tiles. */
@@ -94,7 +94,7 @@ export function AppearancePanel({
   // Without a window around it, what was focused is gone when the page changes.
   const page = inside ? "edit" : browsing && !popup ? "browse" : "main",
     shown = useRef(page);
-  useEffect(() => {
+  useBeforePaint(() => {
     if (shown.current === page) return;
     shown.current = page;
     panel.current?.querySelector<HTMLElement>("[data-tsp-start]")?.focus();

@@ -5,6 +5,7 @@ import { circle } from "../core/preview";
 import { Tool } from "./cards";
 import type { Box } from "./drawn";
 import { Colors, Details, Sample, SaveLine, titleOf, useSaving, useWearing } from "./editor";
+import { takeFocus } from "./focus";
 import { Close, Create, Down, Expand, Inspect, Open, Shrink } from "./icons";
 import { Picker, Uses } from "./inspector";
 import { useBeforePaint, useSession, type Editing } from "./provider";
@@ -39,7 +40,7 @@ export function FloatingEditor({ editing }: { editing: Editing }) {
   useBeforePaint(() => {
     const shown = layer.current!;
     shown.showPopover?.();
-    frame.current!.querySelector<HTMLElement>("h3")!.focus();
+    takeFocus(frame.current!.querySelector<HTMLElement>("h3")!);
     return () => shown.hidePopover?.();
   }, []);
 

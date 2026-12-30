@@ -1,4 +1,7 @@
-/** Serves the demo, using the built package as an app would: npm run build && npm run demo */
+/**
+ * Serves the demo, using the built package as an app would: npm run build && npm run demo
+ * With PANEL=web it uses the built `@themespace/web` instead.
+ */
 import { build } from "esbuild";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -6,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { themeScript } from "@themespace/react/core";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
+const web = process.env.PANEL === "web";
 const { outputFiles } = await build({
   entryPoints: [at("app.tsx")],
   outdir: at("out"),
@@ -16,12 +20,18 @@ const { outputFiles } = await build({
   jsx: "automatic",
   minify: true,
   write: false,
+  ...(web && {
+    alias: {
+      "@themespace/react": at("web.tsx"),
+      "@themespace/web": at("../../frameworks/web/dist/index.js"),
+    },
+  }),
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const files = new Map(
   outputFiles.map((file) => ["/" + file.path.split(/[\\/]/).at(-1), ["text/javascript", file.text]]),
 );
-files.set("/styles.css", ["text/css", await readFile(at("../dist/styles.css"), "utf8")]);
+files.set("/styles.css", ["text/css", await readFile(at(web ? "../../frameworks/web/dist/styles.css" : "../dist/styles.css"), "utf8")]);
 const page = await readFile(at("index.html"), "utf8");
 files.set("/", [
   "text/html; charset=utf-8",

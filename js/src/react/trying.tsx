@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { adopt, type Added } from "../core/settings";
+import { takeFocus } from "./focus";
 import { useBeforePaint, useSession, useStore } from "./provider";
 
 /** The app wears a theme that isn't kept yet. This keeps it, or goes back. */
@@ -14,14 +15,13 @@ export function TryBar({ trying }: { trying: Added }) {
   useBeforePaint(() => () => store.wearInstead(undefined), [store]);
   // Over the app's own windows, and next for the keyboard.
   useBeforePaint(() => {
-    const shown = bar.current!,
-      before = document.activeElement as HTMLElement | null;
+    const shown = bar.current!;
     shown.showPopover?.();
-    shown.focus();
+    const before = takeFocus(shown);
     return () => {
       const inside = shown.contains(document.activeElement);
       shown.hidePopover?.();
-      if (inside) before?.focus();
+      if (inside) before()?.focus();
     };
   }, [trying]);
 

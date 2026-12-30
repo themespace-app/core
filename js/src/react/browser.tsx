@@ -8,7 +8,7 @@ import { AccountLine, count, Offer, SignInStep, Waiting, type Account, type Onli
 import { cardOf, Cards, Found, Tool, type Actions, type Card } from "./cards";
 import { Add, Back, Both, Close, Down, Globe, Import, Moon, Search, Sun } from "./icons";
 import { Menu } from "./menu";
-import { useSession, useStore, useThemeSpace } from "./provider";
+import { useBeforePaint, useSession, useStore, useThemeSpace } from "./provider";
 
 const pageSize = 24;
 export type Tab = "all" | "favorites" | "mine" | "in-use" | "collections";
@@ -451,7 +451,7 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
   const waiting = account.busy || !!account.signingIn,
     entered = code.trim() || json.trim();
   const trying = useRef<HTMLButtonElement>(null);
-  useEffect(() => trying.current?.focus(), [found]);
+  useBeforePaint(() => trying.current?.focus(), [found]);
   const typing = (set: (text: string) => void) => (event: { target: { value: string } }) => {
     set(event.target.value);
     say(undefined);
