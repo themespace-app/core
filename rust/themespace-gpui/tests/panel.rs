@@ -1724,3 +1724,52 @@ fn settle(answer: &str, kept: &str, cx: &mut TestAppContext) {
     cx.update(|cx| assert_eq!(settings(cx).find("rose").unwrap().description, kept));
     assert!(!app.shows(answer, cx));
 }
+
+#[gpui_kit::test]
+fn adding_a_theme_stays_inside_a_short_window(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    gpui_kit::VisualTestContext::from_window(app.window, cx)
+        .simulate_resize(size(px(900.), px(760.)));
+    app.click("Add theme", cx);
+    let found = cx.update_window(app.window, |_, window, cx| {
+        window.render_frame(cx);
+        (
+            window.viewport_size(),
+            window.find_all("themespace-add")[0].bounds(),
+        )
+    });
+    let (screen, dialog) = found.unwrap();
+    assert_eq!(
+        dialog.center(),
+        point(screen.width / 2., screen.height / 2.)
+    );
+    assert!(dialog.bottom() < screen.height, "{dialog:?} in {screen:?}");
+}
+
+#[gpui_kit::test]
+fn escape_closes_adding_a_theme(cx: &mut TestAppContext) {
+    let app = open(Mode::Dark, cx);
+    app.click("Add theme", cx);
+    assert!(app.shows("Search themes", cx));
+    app.press("escape", cx);
+    assert!(!app.shows("Search themes", cx));
+    // From a field in it too.
+    app.click("Add theme", cx);
+    app.click("Search themes", cx);
+    app.press("escape", cx);
+    assert!(!app.shows("Search themes", cx));
+    // A menu in it goes first.
+    app.click("Add theme", cx);
+    app.click("Light or dark: All", cx);
+    app.press("escape", cx);
+    assert!(app.shows("Search themes", cx));
+    app.press("escape", cx);
+    assert!(!app.shows("Search themes", cx));
+    // And from the page to import on.
+    app.click("Add theme", cx);
+    app.click("Search themes", cx);
+    app.click("Import", cx);
+    assert!(app.shows("Close", cx));
+    app.press("escape", cx);
+    assert!(!app.shows("Close", cx));
+}

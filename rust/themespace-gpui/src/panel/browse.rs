@@ -1,6 +1,6 @@
 //! "Add a theme": every theme, and a way to bring one in.
 use gpui_kit::{
-    Anchor, anchored,
+    Anchor, KeyDownEvent, anchored,
     component::menu::{DropdownMenu as _, PopupMenuItem},
     deferred, point,
 };
@@ -62,13 +62,26 @@ impl AppearancePanel {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         // Importing fits its fields; browsing keeps one size as lists come and go.
-        let importing = self.browser.as_ref()?.importing;
+        let browser = self.browser.as_mut()?;
+        let importing = browser.importing;
+        // The field that had the keyboard is gone when the page changes.
+        let page = Some((importing, browser.found.is_some()));
+        if std::mem::replace(&mut browser.focused, page) != page {
+            window.focus(&self.browser_focus, cx);
+        }
         let screen = window.viewport_size();
         let width = (screen.width - px(40.)).min(px(780.));
         let height = (screen.height - px(48.)).min(px(680.));
         let content = self.browse(window, cx);
         let dialog = v_flex()
             .id("themespace-add")
+            .track_focus(&self.browser_focus)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    this.close_browser(cx);
+                }
+            }))
             .occlude()
             .w(width)
             .when(importing, |d| d.max_h(height))

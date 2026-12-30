@@ -1,7 +1,7 @@
 use gpui_kit::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
-    FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Role as Kind, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
+    FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, Role as Kind, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
     Subscription, Task, Window,
     base::TestSupportExt as _,
     component::{
@@ -87,6 +87,8 @@ pub struct AppearancePanel {
     pub hub: Option<std::path::PathBuf>,
     sharing: Sharing,
     browser: Option<Browser>,
+    /// Where the keyboard starts on each page of "Add a theme", so Escape closes it.
+    browser_focus: FocusHandle,
     editor: Option<Box<Editor>>,
     trying: Option<Trying>,
     /// The app draws the editor and the bar itself, with `over_every_page`.
@@ -151,6 +153,8 @@ struct Browser {
     importing: bool,
     /// What a code or link turned out to be.
     found: Option<Added>,
+    /// The page the keyboard was last put on: importing or not, and with a theme found.
+    focused: Option<(bool, bool)>,
 }
 
 impl Browser {
@@ -353,6 +357,7 @@ impl AppearancePanel {
             hub: Hub::folder(),
             sharing: Sharing::default(),
             browser: None,
+            browser_focus: cx.focus_handle(),
             editor: None,
             trying: None,
             floats: false,
