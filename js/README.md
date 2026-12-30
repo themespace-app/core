@@ -53,6 +53,10 @@ const catalog = createCatalog([ours, pick("nord", "dracula"), tinted], { main: 4
 more. A file comes from `themespace catalog`, or from "Export your themes" in the panel.
 Without a catalogue, an app offers `themespace` and `tinted`.
 
+In the Next.js App Router, put the catalogue and the provider in a file of their own
+that starts with `"use client"`, and use that in `layout.tsx`. A catalogue holds
+functions, which a server component can't pass on. The same goes for `onChange`.
+
 ## Wearing the theme
 
 Style your app with the variables. An app made with shadcn/ui already does:
