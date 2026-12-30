@@ -8,7 +8,8 @@
  *   uses     the packages it needs, by folder: "js", "web", "vue"…
  *   build    makes it for production, when it has to be made
  *   dev, start   serve it at $PORT
- *   server   whether a server draws its pages, so `themeScript` can be checked alone
+ *   server   whether a server draws its pages, so `themeScript` can be checked alone.
+ *            "start" when only the made site does
  *   allow    texts of warnings that aren't the panel's, each with why
  * Its first page has the panel, and shows the appearance in `[data-appearance]`. A link or
  * button named "Notes" leaves for a page without the panel, and "Settings" comes back.
@@ -76,10 +77,13 @@ export async function install(name) {
   // The packages change without their version changing.
   for (const old of readdirSync(folder)) if (old !== "node_modules") rmSync(join(folder, old), { recursive: true });
   rmSync(join(folder, "node_modules/@themespace"), { recursive: true, force: true });
-  rmSync(join(folder, "node_modules/.package-lock.json"), { force: true });
+  // Bundlers keep what they made from a package until its version changes.
+  if (existsSync(join(folder, "node_modules")))
+    for (const kept of readdirSync(join(folder, "node_modules")))
+      if (kept.startsWith(".") && kept !== ".bin") rmSync(join(folder, "node_modules", kept), { recursive: true });
   cpSync(join(here, "apps", name), folder, { recursive: true });
   if (existsSync(join(folder, "package.json")))
-    await run("npm install --no-audit --no-fund --no-package-lock", folder);
+    await run("npm install --no-audit --no-fund", folder);
   return folder;
 }
 
@@ -132,6 +136,9 @@ export async function use(page, { visit, reload = visit, settle = 500 }) {
   await editor.getByRole("button", { name: "Close", exact: true }).first().click();
   await until(async () => (await editor.count()) === 0, "the editor closes");
   check((await variable()) === dark, "closing the editor puts the theme back");
+  // Some routers write the attributes of <html> again for each page.
+  const isDark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
+  check(await isDark(), "another page is still dark");
   await go("Settings");
   await panel.waitFor();
   check((await panel.count()) === 1, "one panel after coming back");
@@ -140,6 +147,7 @@ export async function use(page, { visit, reload = visit, settle = 500 }) {
   await panel.waitFor();
   await wait(settle);
   check((await variable()) === dark, "the theme is remembered");
+  check(await isDark(), "it's still dark");
   await until(async () => (await says())?.trim() === "dark", "the app reads a remembered appearance");
   return wrong;
 }
@@ -186,7 +194,7 @@ async function serve(name, mode, browser, folder) {
     const wrong = await use(page, { visit: () => page.goto(url), settle: mode === "dev" ? 1500 : 500 });
     await page.screenshot({ path: join(work, `${name}-${mode}.png`) });
     wrong.push(...said);
-    if (app.server) {
+    if (app.server === true || app.server === mode) {
       const dark = await page.evaluate(() => document.documentElement.style.getPropertyValue("--background"));
       // Without the page's own files, only `themeScript` can put the theme on.
       const early = await context.newPage();

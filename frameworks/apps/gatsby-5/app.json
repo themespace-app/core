@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx gatsby build", "dev": "npx gatsby develop -p $PORT", "start": "npx gatsby serve -p $PORT", "server": true }

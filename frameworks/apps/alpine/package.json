@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "@themespace/web": "file:../packs/web.tgz", "alpinejs": "3.17.6" },
+  "devDependencies": { "vite": "8.4.6" }
+}

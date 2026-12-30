@@ -1,0 +1,7 @@
+{
+  "uses": ["web"],
+  "build": "npx vite build",
+  "dev": "npx vite --port $PORT --strictPort",
+  "start": "npx vite preview --port $PORT --strictPort",
+  "allow": [{ "text": "^Lit is in dev mode\\.", "why": "Lit says this in every app that isn't built for production" }]
+}

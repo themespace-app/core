@@ -1,0 +1,19 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "@themespace/react": "file:../packs/js.tgz", "react": "19.3.1", "react-dom": "19.3.1" },
+  "devDependencies": {
+    "@swc/core": "1.16.32",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "css-loader": "7.1.5",
+    "html-webpack-plugin": "5.6.8",
+    "serve": "14.2.8",
+    "style-loader": "4.0.0",
+    "swc-loader": "0.2.7",
+    "typescript": "5.9.3",
+    "webpack": "5.114.5",
+    "webpack-cli": "8.0.0",
+    "webpack-dev-server": "6.4.1"
+  }
+}

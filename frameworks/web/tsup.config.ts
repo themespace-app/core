@@ -27,7 +27,7 @@ export default defineConfig({
     // Holds the panel's place until the page's scripts run.
     appendFileSync(
       "dist/styles.css",
-      "\n@layer themespace {\n  .tsp-host {\n    display: block;\n  }\n  .tsp-host:empty {\n    min-height: 47rem;\n  }\n}\n",
+      "\n.tsp-host {\n  display: block;\n}\n.tsp-host:empty {\n  min-height: 47rem;\n}\n",
     );
     copyFileSync("../../js/THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md");
     appendFileSync(

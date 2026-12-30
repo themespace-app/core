@@ -64,9 +64,10 @@ export function createThemeStore({
     const mode = modeOf(worn);
     return mode === "system" ? (isDark() ? "dark" : "light") : mode;
   };
+  const put = () => wear(document.documentElement, snapshot(worn), isDark());
   function show() {
     worn = instead ? instead(settings, isDark()) : settings;
-    wear(document.documentElement, snapshot(worn), isDark());
+    put();
     tell();
   }
   function save() {
@@ -136,7 +137,18 @@ export function createThemeStore({
       system.addEventListener("change", show);
       window.addEventListener("storage", onStorage);
       show();
+      // Some routers write the attributes of <html> again for each page, without the theme or
+      // with a light or dark of their own. If `color-scheme` changed too, another store or the
+      // app's own switch did it: two that each insisted would never stop.
+      const watch = new MutationObserver(() => {
+        const { classList, dataset, style } = document.documentElement,
+          now = appearance();
+        if (style.colorScheme && style.colorScheme !== now) return;
+        if (!style.colorScheme || dataset.theme !== now || classList.contains("dark") !== (now === "dark")) put();
+      });
+      watch.observe(document.documentElement, { attributeFilter: ["class", "data-theme"] });
       return () => {
+        watch.disconnect();
         system.removeEventListener("change", show);
         window.removeEventListener("storage", onStorage);
       };

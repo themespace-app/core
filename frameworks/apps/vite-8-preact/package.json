@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "@themespace/react": "file:../packs/js.tgz", "preact": "11.3.0" },
+  "devDependencies": { "@preact/preset-vite": "2.10.6", "typescript": "5.9.3", "vite": "8.4.6" }
+}

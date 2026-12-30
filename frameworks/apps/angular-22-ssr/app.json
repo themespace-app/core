@@ -1,0 +1,1 @@
+{ "uses": ["angular"], "build": "npx ng build", "dev": "npx ng serve --port $PORT", "start": "node dist/server/server.mjs", "server": true }

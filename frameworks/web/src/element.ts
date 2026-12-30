@@ -41,6 +41,8 @@ export class ThemeSpacePanel extends (globalThis.HTMLElement ?? (class {} as typ
         if (value !== undefined) this[name as "props"] = value;
       }
     this.classList.add("tsp-host");
+    // A page that a router kept, for the Back button, has what an old panel drew.
+    if (!this.#panel) this.replaceChildren();
     this.#draw();
     // A page's element can be there before its script makes the space.
     if (!this.space) this.#unfollow = followThemeSpace(() => this.#draw());

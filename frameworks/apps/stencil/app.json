@@ -1,0 +1,1 @@
+{ "uses": ["web"], "build": "npx stencil build", "dev": "npx stencil build --dev --watch --serve --no-open --port $PORT", "start": "npx serve www -l $PORT" }

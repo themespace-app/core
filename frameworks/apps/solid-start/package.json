@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@solidjs/router": "1.0.3",
+    "@solidjs/start": "2.2.6",
+    "@themespace/solid": "file:../packs/solid.tgz",
+    "nitro": "3.0.26122300",
+    "solid-js": "1.9.21",
+    "vite": "8.4.6"
+  }
+}

@@ -49,3 +49,43 @@ space.destroy();
 - The framework is a peer dependency.
 
 React Native has no page to draw on, so none of this runs there.
+
+## What it's used in
+
+Each of these is a small app in [`frameworks/apps`](../frameworks/apps). The check opens it in a
+browser, picks a theme, goes through the tabs, searches, changes pages with the editor
+open and loads it again, in development and as it's published.
+
+| Package | Apps |
+| --- | --- |
+| `@themespace/react` | Next.js 12 to 16, Vite, React Router 8, Remix 2, TanStack Start, Astro 7, Gatsby 5, Docusaurus 3, Waku, webpack 5, Parcel 2, Rsbuild 2, Create React App 5, Preact, Electron |
+| `@themespace/vue` | Vite, Nuxt 3 and 4, VitePress, Ionic |
+| `@themespace/svelte` | Vite, SvelteKit 3 |
+| `@themespace/angular` | Angular 20 and 22, with and without a server |
+| `@themespace/solid` | Solid 1.9 and 2 with Vite, SolidStart |
+| `@themespace/web` | Plain HTML, Lit, Alpine, htmx, Qwik, Ember, Eleventy with Turbo, Stencil, Tauri 2 |
+
+```sh
+node frameworks/check.mjs              # every app, which takes a while
+node frameworks/check.mjs nuxt-4       # one of them
+```
+
+Build the packages first with `bash frameworks/build.sh`. Angular 22 needs
+Node 24.15 or newer. Electron and Tauri also need Xvnc, and Tauri its driver.
+
+Everything runs in Chromium, except Tauri's app, which is WebKitGTK. Safari, Firefox,
+Windows and macOS haven't been tried.
+
+## Where a page needs more
+
+- **An island per part of the page (Astro):** the editor stays open only if the part with the
+  provider stays too. [`astro-7`](../frameworks/apps/astro-7) keeps it with `transition:persist`.
+- **Links that load a whole new page:** the editor closes with the old one.
+- **A shadow root:** the page's styles don't reach in, so the component has to include
+  `styles.css` itself. The page still needs it for the editor. [`lit`](../frameworks/apps/lit)
+  does this.
+- **A strict Content-Security-Policy:** the panel works with `script-src 'self'; style-src 'self'`.
+  Serve `themeScript()` as a file or allow its hash, which depends on the `storageKey`. With
+  `online`, allow `https://themespace.app` in `connect-src`.
+- **A router that keeps old pages alive (Ionic):** leave the settings page with
+  `router-direction="root"`, or its panel stays behind the next one.

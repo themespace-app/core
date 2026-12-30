@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@themespace/react": "file:../packs/js.tgz",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-server-dom-webpack": "19.3.1",
+    "waku": "1.0.0-rc.8"
+  },
+  "devDependencies": { "@types/node": "24.0.0", "@types/react": "19.2.14", "@types/react-dom": "19.2.3", "typescript": "5.9.3" }
+}

@@ -1,0 +1,1 @@
+{ "uses": ["solid"], "build": "npx tsc && npx vite build", "dev": "npx vite --port $PORT --strictPort", "start": "npx vite preview --port $PORT --strictPort" }

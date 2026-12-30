@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "dependencies": { "@themespace/web": "file:../packs/web.tgz" },
+  "devDependencies": { "@stencil/core": "4.45.8", "serve": "14.2.8" }
+}

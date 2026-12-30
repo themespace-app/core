@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "@tauri-apps/plugin-opener": "2.7.3", "@themespace/web": "file:../packs/web.tgz" },
+  "devDependencies": { "@tauri-apps/cli": "2.13.1", "vite": "8.4.6" }
+}

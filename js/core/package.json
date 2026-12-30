@@ -1,0 +1,1 @@
+{ "type": "module", "main": "../dist/core.js", "types": "../dist/core.d.ts" }

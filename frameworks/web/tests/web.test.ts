@@ -137,3 +137,44 @@ test("an element that came first moves to the space the app makes", () =>
     });
     assert.deepEqual(seen, [1, 1, true, true]);
   }));
+
+test("the theme and an open editor outlast a router that rewrites the page", () =>
+  open(async (page) => {
+    await page.evaluate(async () => {
+      const { createThemeSpace } = (await import("/index.js" as string)) as Web;
+      const { store, panel } = createThemeSpace();
+      store.set({ ...store.get(), mode: "dark" });
+      panel(document.getElementById("a")!);
+    });
+    await page.getByRole("button", { name: "Create theme" }).click();
+    await page.evaluate(() => {
+      const html = document.documentElement;
+      html.className = "";
+      delete html.dataset.theme;
+      document.body.replaceWith(document.createElement("body"));
+    });
+    assert.ok(await page.getByRole("heading", { name: "Create theme" }).isVisible());
+    assert.ok(await page.evaluate(() => document.documentElement.classList.contains("dark")));
+  }));
+
+test("a router can't change light or dark, and two spaces don't fight over it", () =>
+  open(async (page) => {
+    const seen = await page.evaluate(async () => {
+      const { createThemeSpace } = (await import("/index.js" as string)) as Web;
+      const html = document.documentElement;
+      const later = () => new Promise((done) => setTimeout(done, 50));
+      const one = createThemeSpace({ storageKey: "one" });
+      one.store.set({ ...one.store.get(), mode: "dark" });
+      html.dataset.theme = "light";
+      html.className = "";
+      await later();
+      const kept = [html.dataset.theme, html.className];
+      const two = createThemeSpace({ storageKey: "two" });
+      two.store.set({ ...two.store.get(), mode: "light" });
+      let changes = 0;
+      new MutationObserver((all) => (changes += all.length)).observe(html, { attributes: true });
+      await later();
+      return { kept, last: html.dataset.theme, changes };
+    });
+    assert.deepEqual(seen, { kept: ["dark", "dark"], last: "light", changes: 0 });
+  }));

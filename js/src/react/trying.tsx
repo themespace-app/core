@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { adopt, type Added } from "../core/settings";
-import { takeFocus } from "./focus";
+import { focused, takeFocus } from "./focus";
 import { useBeforePaint, useSession, useStore } from "./provider";
 
 /** The app wears a theme that isn't kept yet. This keeps it, or goes back. */
@@ -19,7 +19,7 @@ export function TryBar({ trying }: { trying: Added }) {
     shown.showPopover?.();
     const before = takeFocus(shown);
     return () => {
-      const inside = shown.contains(document.activeElement);
+      const inside = shown.contains(focused());
       shown.hidePopover?.();
       if (inside) before()?.focus();
     };

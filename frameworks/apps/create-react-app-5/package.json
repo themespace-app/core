@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "dependencies": { "@themespace/react": "file:../packs/js.tgz", "react": "18.3.1", "react-dom": "18.3.1", "react-scripts": "5.0.1" },
+  "devDependencies": { "@types/react": "18.3.33", "@types/react-dom": "18.3.7", "serve": "14.2.8", "typescript": "4.9.5" },
+  "browserslist": { "production": [">0.2%", "not dead", "not op_mini all"], "development": ["last 1 chrome version", "last 1 firefox version", "last 1 safari version"] }
+}

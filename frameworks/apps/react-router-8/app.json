@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx tsc && npx react-router build", "dev": "npx react-router dev --port $PORT --strictPort", "start": "npx react-router-serve build/server/index.js", "server": true }

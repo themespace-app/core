@@ -1,0 +1,4 @@
+:root {
+  --ion-background-color: var(--background);
+  --ion-text-color: var(--foreground);
+}

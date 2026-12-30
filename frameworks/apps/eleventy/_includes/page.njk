@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{ title }}</title>
+    <script>{{ themeScript | safe }}</script>
+    <link rel="stylesheet" href="/themespace/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body style="background: var(--background); color: var(--foreground)">
+    <nav><a href="/">Settings</a> <a href="/notes/">Notes</a> <output data-appearance></output></nav>
+    {{ content | safe }}
+  </body>
+</html>

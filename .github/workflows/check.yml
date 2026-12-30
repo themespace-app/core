@@ -24,6 +24,22 @@ jobs:
       - run: npm ci && npm run check
         working-directory: js
 
+  # The panel in the frameworks most apps use. `frameworks.yml` has the rest.
+  frameworks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CHROMIUM: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: bash frameworks/build.sh check
+      - run: node frameworks/check.mjs next-16-app next-14-app vite-8-react-19 react-router-8 vite-vue-3 nuxt-4 sveltekit-3 angular-22-ssr vite-solid-1 plain-html htmx
+
   rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

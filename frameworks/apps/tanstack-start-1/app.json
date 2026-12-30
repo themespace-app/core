@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx vite build && npx tsc", "dev": "npx vite --port $PORT --strictPort", "start": "npx vite preview --port $PORT --strictPort", "server": true }

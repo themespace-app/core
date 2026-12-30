@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx docusaurus build", "dev": "npx docusaurus start --port $PORT --no-open", "start": "npx docusaurus serve --port $PORT --no-open", "server": true }

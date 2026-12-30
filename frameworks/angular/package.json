@@ -1,0 +1,52 @@
+{
+  "name": "@themespace/angular",
+  "version": "0.1.0",
+  "description": "ThemeSpace's theme panel for Angular apps.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": [
+    "*.css",
+    "./web/*.js"
+  ],
+  "exports": {
+    "./core": {
+      "types": "./web/core.d.ts",
+      "default": "./web/core.js"
+    },
+    "./styles.css": {
+      "default": "./web/styles.css"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "check": "npm run build && npm run typecheck && npm test"
+  },
+  "peerDependencies": {
+    "@angular/common": ">=19.0.0",
+    "@angular/core": ">=19.0.0"
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/common": "19.2.25",
+    "@angular/compiler": "19.2.25",
+    "@angular/compiler-cli": "19.2.25",
+    "@angular/core": "19.2.25",
+    "@angular/platform-browser": "19.2.25",
+    "@angular/platform-server": "19.2.25",
+    "@angular/router": "19.2.25",
+    "@themespace/web": "file:../web",
+    "@types/node": "^24.0.0",
+    "esbuild": "0.25.12",
+    "ng-packagr": "19.2.2",
+    "playwright-core": "^1.61.0",
+    "rxjs": "^7.8.2",
+    "tsx": "^4.23.13",
+    "typescript": "5.8.3",
+    "zone.js": "~0.15.0"
+  }
+}

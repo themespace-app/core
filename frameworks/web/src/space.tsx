@@ -49,6 +49,17 @@ export function createThemeSpace(options: StoreOptions = {}): ThemeSpace {
     next = 0,
     host: HTMLElement | undefined;
 
+  /** Some routers swap the body, or all that's in it, for the next page's. */
+  const swapped = inBrowser ? new MutationObserver(stay) : undefined;
+  function stay() {
+    if (!host || host.isConnected) return;
+    document.body.append(host);
+    // Leaving the page closed the editor's layer, though it's still being used.
+    for (const layer of host.querySelectorAll<HTMLElement>("[popover=manual]")) layer.showPopover?.();
+    swapped!.observe(document.documentElement, { childList: true });
+    swapped!.observe(document.body, { childList: true });
+  }
+
   /** Every panel is part of one tree, so the editor outlives the page it was opened on. */
   function show(panels: Shown[]) {
     shown = panels;
@@ -56,8 +67,7 @@ export function createThemeSpace(options: StoreOptions = {}): ThemeSpace {
       host = document.createElement("div");
       host.dataset.themespace = "";
     }
-    // Some routers swap the whole body for the next page's.
-    if (!host.isConnected) document.body.append(host);
+    stay();
     render(
       <StoreProvider store={store}>
         {shown.map(({ id, target, props }) =>
@@ -86,6 +96,7 @@ export function createThemeSpace(options: StoreOptions = {}): ThemeSpace {
     },
     destroy() {
       stop?.();
+      swapped?.disconnect();
       if (host) {
         unmountComponentAtNode(host);
         host.remove();

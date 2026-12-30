@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { focused } from "./focus";
 import { Check } from "./icons";
 
 export type MenuItem = {
@@ -66,7 +67,7 @@ export function Menu({
   }, [id]);
   function move(event: KeyboardEvent) {
     const all = [...menu.current!.querySelectorAll<HTMLElement>("button:enabled")],
-      now = all.indexOf(document.activeElement as HTMLElement);
+      now = all.indexOf(focused()!);
     const next = {
       ArrowDown: (now + 1) % all.length,
       ArrowUp: (now - 1 + all.length) % all.length,

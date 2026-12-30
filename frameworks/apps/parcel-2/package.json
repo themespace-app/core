@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "dependencies": { "@themespace/react": "file:../packs/js.tgz", "react": "19.3.1", "react-dom": "19.3.1" },
+  "devDependencies": { "parcel": "2.16.4", "serve": "14.2.8" },
+  "overrides": { "@lezer/lr": "1.4.13" }
+}
