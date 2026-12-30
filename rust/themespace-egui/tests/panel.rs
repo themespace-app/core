@@ -1800,6 +1800,8 @@ fn pictures() {
             press(&mut h, "Account");
             press(&mut h, "Sign in to ThemeSpace");
             online::wait_for(&mut h, "WDJB-MJHT");
+            h.remove_cursor();
+            h.run_steps(2);
             save(&mut h, &format!("{name}-signing-in-panel"));
             press(&mut h, "Cancel");
             h.state_mut().panel.server = address.clone();

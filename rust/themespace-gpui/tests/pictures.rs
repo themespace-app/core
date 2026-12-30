@@ -9,7 +9,7 @@ fn main() {
 mod linux {
     use std::{
         cell::Cell,
-        io::{BufRead as _, BufReader, Write as _},
+        io::{BufRead as _, BufReader, Read as _, Write as _},
         net::TcpListener,
         path::PathBuf,
         rc::Rc,
@@ -255,6 +255,14 @@ mod linux {
                 while !head.ends_with("\r\n\r\n") {
                     reader.read_line(&mut head).unwrap();
                 }
+                // Closing with some of it unread would cut the answer off.
+                let length = head.lines().find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse().ok())?
+                });
+                let mut asked = vec![0; length.unwrap_or(0)];
+                reader.read_exact(&mut asked).unwrap();
                 let (status, body) = if head.contains("device/code") {
                     let body = format!(
                         r#"{{"device_code":"d","user_code":"WDJBMJHT","verification_uri_complete":"{here}/device","expires_in":600,"interval":5}}"#
@@ -404,6 +412,11 @@ mod linux {
             picture.choose("Close");
             picture.choose("Account");
             picture.save(&format!("{name}-account-offer"));
+            // Dressed as in the first picture, to show one beside the other.
+            picture.choose("Account");
+            picture.choose("Use Tideline for light");
+            picture.choose("Use Afterglow for dark");
+            picture.choose("Account");
             picture.choose("Sign in to ThemeSpace");
             picture.save(&format!("{name}-signing-in-panel"));
             picture.choose("Cancel");
