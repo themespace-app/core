@@ -1795,10 +1795,16 @@ fn pictures() {
             online::wait_for(&mut h, "WDJB-MJHT");
             save(&mut h, &format!("{name}-signing-in"));
             press(&mut h, "Cancel");
+            press(&mut h, "Close");
+            h.state_mut().panel.server = online::waiting_server();
+            press(&mut h, "Account");
+            press(&mut h, "Sign in to ThemeSpace");
+            online::wait_for(&mut h, "WDJB-MJHT");
+            save(&mut h, &format!("{name}-signing-in-panel"));
+            press(&mut h, "Cancel");
             h.state_mut().panel.server = address.clone();
             let saved = format!(r#"{{"server":"{address}","token":"old","name":"Ada"}}"#);
             std::fs::write(&file, saved).unwrap();
-            press(&mut h, "Close");
             press(&mut h, "Add theme");
             save(&mut h, &format!("{name}-signed-in"));
             std::fs::remove_file(&file).unwrap();

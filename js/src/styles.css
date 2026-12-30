@@ -563,6 +563,8 @@
 /* Add a theme */
 .tsp-dialog {
   container-type: inline-size;
+  /* The browser centers it, unless the page resets every margin, as Tailwind does. */
+  margin: auto;
   width: min(780px, 100vw - 40px);
   max-width: none;
   height: min(680px, 100vh - 48px);
