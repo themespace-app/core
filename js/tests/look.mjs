@@ -37,6 +37,14 @@ const site = createServer((request, response) => {
       .writeHead(200, { "Content-Type": "text/html" })
       .end(`<button onclick='${give}'>Send</button><button onclick="window.close()">Cancel</button>`);
   }
+  // Stands in for the page where someone sends a website their themes.
+  if (url.pathname === "/open") {
+    const sent = { type: "themespace:account", name: "Ada Lovelace", themes: [{ ...secret, access: "private" }], token: "never" };
+    const give = `opener.postMessage(${JSON.stringify(sent)},${JSON.stringify(url.searchParams.get("to"))});window.close()`;
+    return response
+      .writeHead(200, { "Content-Type": "text/html" })
+      .end(`<button onclick='${give}'>Send</button><button onclick="window.close()">Cancel</button>`);
+  }
   // Signing in with a code, for desktop apps. The second ask is answered yes.
   const apps = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, POST, DELETE" };
   if (request.method === "OPTIONS") return response.writeHead(204, apps).end();
@@ -346,14 +354,13 @@ try {
     await adding.getByRole("button", { name: "My blossom", exact: true }).waitFor();
     await shot("mine");
     await button("Import").click();
-    await themeCode.fill("hello");
-    await button("Import theme").click();
-    await says("That isn't a theme code");
+    assert.equal(await themeCode.count(), 0, "a code needs ThemeSpace");
+    for (const wrong of ["hello", "kqmx-htzr", "https://themespace.app/themes/SHJLK"]) {
+      await page.getByLabel("Theme JSON").fill(wrong);
+      await button("Import theme").click();
+      await says("That isn't a theme's JSON.");
+    }
     await shot("import-wrong");
-    await themeCode.fill("kqmx-htzr");
-    await button("Import theme").click();
-    await says("This app has no theme with the code KQMX-HTZR.");
-    await themeCode.fill("");
     await page.getByLabel("Theme JSON").fill(JSON.stringify({ ...presets[9], id: "pasted", name: "Pasted" }));
     await shot("import-json");
     await button("Import theme").click();
@@ -447,6 +454,9 @@ try {
     await shot("community");
     await button("Use Lantern for dark").click();
     await button("Import").click();
+    await themeCode.fill("hello");
+    await button("Import theme").click();
+    await says("That isn't a theme code");
     await themeCode.fill("bbbb-bbbb");
     await button("Import theme").click();
     await says("No shared theme has the code BBBB-BBBB.");
@@ -485,11 +495,51 @@ try {
     await button("Keep").click();
     await says("Now using Lantern.");
 
+    // ---- A website is sent a copy of someone's themes, and never a sign-in.
+    await button("Remove Secret").click();
+    await item("Remove theme").click();
+    await button("Account").click();
+    await shot("site-account-menu");
+    const send = async (from, name) => {
+      const [popup] = await Promise.all([page.waitForEvent("popup"), from.click()]);
+      assert.match(popup.url(), /\/open\?to=http/);
+      await says("Continue in the ThemeSpace window");
+      await popup.getByRole("button", { name }).click().catch((e) => assert.match(String(e), /closed/));
+    };
+    await send(item("Sign in to ThemeSpace"), "Cancel");
+    await page.getByText("Continue in the ThemeSpace window").waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => localStorage["themespace:account"]), undefined);
+    await button("Add theme").click();
+    await button("Mine").click();
+    await send(button("Sign in"), "Send");
+    await button("Use Secret for dark").waitFor();
+    await button("Disconnect").waitFor();
+    await shot("site-mine");
+    await page.keyboard.press("Escape");
+    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("never"), "only the name and themes are kept");
+    await page.reload();
+    await go("Appearance");
+    await button("Account").click();
+    await page.getByText("Connected as Ada Lovelace").waitFor();
+    await item("Update from ThemeSpace").waitFor();
+    await shot("site-account");
+    // Their own code opens from the copy.
+    const before = asked.length;
+    await page.keyboard.press("Escape");
+    await button("Add theme").click();
+    await button("Import").click();
+    await themeCode.fill("bcdf-ghjk");
+    await button("Import theme").click();
+    await button("Try it").waitFor();
+    assert.ok(!asked.slice(before).some((path) => path.includes("BCDFGHJK")));
+    await page.keyboard.press("Escape");
+    await button("Account").click();
+    await item("Disconnect").click();
+    assert.equal(await page.evaluate(() => localStorage["themespace:account"]), undefined);
+
     // ---- In a desktop app, someone signs in instead.
     await page.goto(`${address}/?online&server=${server}&signIn=code`);
     await go("Appearance");
-    await button("Remove Secret").click();
-    await item("Remove theme").click();
     await button("Account").click();
     await shot("account-menu");
     approve = false;

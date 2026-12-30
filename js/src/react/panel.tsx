@@ -43,8 +43,8 @@ export type AppearancePanelProps = {
   /** Where codes and published themes come from. */
   server?: string;
   /**
-   * How someone opens their private themes. On a website, a ThemeSpace `window` sends
-   * just the one. Use `code` only in a desktop app: it signs the app in, and keeps a
+   * How someone gets the themes in their account. On a website, a ThemeSpace `window` sends
+   * a copy of them and their name, but no key to the account. Use `code` only in a desktop app: it signs the app in, and keeps a
    * token in its storage.
    */
   signIn?: "window" | "code";

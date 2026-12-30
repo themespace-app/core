@@ -17,6 +17,16 @@ export type Login = {
   name?: string;
 };
 
+/**
+ * A copy of what someone sent a website: their name and saved themes, as they were then.
+ * It's no key to their account, so nothing on the page can ask for more with it.
+ */
+export type Shared = {
+  server: string;
+  name?: string;
+  themes: Found[];
+};
+
 const base = (server: string) => server.replace(/\/+$/, "");
 const unreached = () =>
   new Error("Couldn't reach ThemeSpace. Check your connection and try again.");
@@ -61,11 +71,11 @@ async function get(
   });
 }
 function found(entry: unknown): Found | null {
-  const { theme, code, access } = (entry ?? {}) as Record<string, unknown>;
+  const { theme, code, access, private: own } = (entry ?? {}) as Record<string, unknown>;
   const read = typeof code === "string" ? readCode(code) : null;
   try {
     return read
-      ? { theme: parseTheme(theme), code: read, ...(access === "private" && { private: true }) }
+      ? { theme: parseTheme(theme), code: read, ...((access === "private" || own === true) && { private: true }) }
       : null;
   } catch {
     return null;
@@ -151,8 +161,46 @@ export function openPrivate(
   server = defaultServer,
   signal?: AbortSignal,
 ): Promise<Found | null> {
+  return fromWindow(server, `/open/${code}`, "themespace:theme", signal, (sent) => {
+    const theme = found(sent);
+    if (theme?.code !== code) throw unreadable();
+    return { ...theme, private: true };
+  });
+}
+
+/**
+ * Asks the person to send their name and saved themes, in a ThemeSpace window where they
+ * sign in. Null when they closed it. Call it straight from a click.
+ */
+export const openAccount = (server = defaultServer, signal?: AbortSignal): Promise<Shared | null> =>
+  fromWindow(server, "/open", "themespace:account", signal, (sent) => {
+    const shared = readShared({ ...sent, server: base(server) });
+    if (!shared) throw unreadable();
+    return shared;
+  });
+
+/** What someone sent, as it was kept, or undefined when it can't be read. */
+export function readShared(kept: unknown): Shared | undefined {
+  const { server, name, themes } = (kept ?? {}) as Record<string, unknown>;
+  if (typeof server !== "string" || !Array.isArray(themes)) return undefined;
+  return {
+    server,
+    ...(typeof name === "string" && name && { name }),
+    // One this version can't read doesn't hide the rest.
+    themes: themes.map(found).filter((f) => f !== null),
+  };
+}
+
+/** Opens a page of ThemeSpace's that sends this one something, and waits for it. */
+function fromWindow<T>(
+  server: string,
+  path: string,
+  type: string,
+  signal: AbortSignal | undefined,
+  read: (sent: Record<string, unknown>) => T,
+): Promise<T | null> {
   const there = new URL(server);
-  const page = new URL(`${base(server)}/open/${code}`);
+  const page = new URL(base(server) + path);
   page.searchParams.set("to", location.origin);
   const opened = window.open(page, "_blank", "popup,width=520,height=680");
   if (!opened)
@@ -167,10 +215,14 @@ export function openPrivate(
     }, 300);
     const listen = (event: MessageEvent) => {
       if (event.source !== opened || event.origin !== there.origin) return;
-      if (event.data?.type !== "themespace:theme") return;
-      const theme = found(event.data);
-      if (theme?.code === code) done(() => resolve({ ...theme, private: true }));
-      else done(() => reject(unreadable()));
+      if (event.data?.type !== type) return;
+      done(() => {
+        try {
+          resolve(read(event.data));
+        } catch (error) {
+          reject(error);
+        }
+      });
     };
     const stop = () => {
       opened.close();

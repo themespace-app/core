@@ -100,7 +100,8 @@ your catalogue, or `online`.
 
 ## Going online
 
-Nothing is requested unless you turn it on:
+Nothing is requested unless you turn it on. Until then a theme comes in as a file or pasted
+JSON, and the panel asks for no code or link, since it couldn't look one up:
 
 ```tsx
 <AppearancePanel online />
@@ -110,8 +111,11 @@ This adds the Community collection, which is what people publish, codes and link
 ThemeSpace, and uploading. They ask
 themespace.app, or the `server` you name, and only once someone uses them.
 
-A code for a private theme opens a ThemeSpace window, where its owner can send your
-app that one theme. Your app never gets access to their account. If your pages
+The account button's "Sign in to ThemeSpace" opens a ThemeSpace window, where someone signs
+in and sends your app a copy of their name and saved themes. The code of a private theme
+opens one too, for just that theme. The copy is kept in `localStorage` until they
+disconnect, and changes only when they send it again. Your app never gets a key to their
+account, so nothing on the page can read more of it or change it. If your pages
 send `Cross-Origin-Opener-Policy`, use `same-origin-allow-popups`; the stricter
 `same-origin` cuts the window off from your app.
 

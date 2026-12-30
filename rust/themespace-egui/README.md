@@ -90,7 +90,7 @@ where they choose to save or publish it. Set `online` to `false` to turn all of 
 off while the app runs.
 
 The `files` feature adds the file window and reading images, which stay on the
-computer. Without it, themes still come in by code and JSON. Files can also be
+computer. Without it, themes still come in as JSON, and online by code or link. Files can also be
 dropped on the window, except on Wayland, where winit doesn't support that yet.
 
 The account button beside "Add theme" exports every theme someone made or added to

@@ -201,37 +201,45 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained() {
     click(&mut h, "Add theme");
     click(&mut h, "Import");
     let add = |h: &mut Harness<'_, App>, text: &str| {
-        let label = if text.starts_with('{') {
+        let label = if text.starts_with('{') || !cfg!(feature = "online") {
             "Theme JSON"
         } else {
+            type_in(h, "Theme JSON", "");
             "Theme code or link"
         };
-        type_in(h, "Theme code or link", "");
+        if cfg!(feature = "online") {
+            type_in(h, "Theme code or link", "");
+        }
         type_in(h, label, text);
         click(h, "Import theme");
     };
     add(&mut h, "hello");
-    h.get_by_label(
-        "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.",
-    );
+    h.get_by_label(if cfg!(not(feature = "online")) {
+        "That isn't a theme's JSON."
+    } else {
+        "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR."
+    });
     click(&mut h, "Back");
     click(&mut h, "Import");
-    assert!(h.query_by_label_contains("isn't a theme code").is_none());
+    assert!(h.query_by_label_contains("That isn't a theme").is_none());
     add(&mut h, "{}");
     h.get_by_label("Unsupported theme version. Choose a ThemeSpace version 1 JSON file.");
     assert_eq!(h.state().settings.added(), []);
     assert_eq!(h.state().saves, 0, "{:?}", h.state().settings.changes);
-    let code = h.state().settings.code("dracula").unwrap().to_owned();
-    add(&mut h, &code.to_lowercase());
-    // A code doesn't say what it is, so it shows before the app wears it.
-    assert!(h.query_by_label_contains("By ").is_some() && h.state().saves == 0);
-    click(&mut h, "Choose another");
-    add(&mut h, &code);
-    click(&mut h, "Add");
-    h.get_by_label("Now using Dracula.");
-    assert!(h.state().settings.uses("dracula", Dark));
-    click(&mut h, "Add theme");
-    click(&mut h, "Import");
+    #[cfg(feature = "online")]
+    {
+        let code = h.state().settings.code("dracula").unwrap().to_owned();
+        add(&mut h, &code.to_lowercase());
+        // A code doesn't say what it is, so it shows before the app wears it.
+        assert!(h.query_by_label_contains("By ").is_some() && h.state().saves == 0);
+        click(&mut h, "Choose another");
+        add(&mut h, &code);
+        click(&mut h, "Add");
+        h.get_by_label("Now using Dracula.");
+        assert!(h.state().settings.uses("dracula", Dark));
+        click(&mut h, "Add theme");
+        click(&mut h, "Import");
+    }
     let mut mine = shipped("nord").clone();
     mine.id = "mine".to_owned();
     mine.name = "My own".to_owned();
@@ -1074,7 +1082,7 @@ mod online {
     };
 
     use super::*;
-    use themespace_egui::themespace::{Pasted, upload_link};
+    use themespace_egui::themespace::Pasted;
 
     /// A stand-in for themespace.app that knows one published theme, and a private
     /// one. Someone approves a sign-in the second time it's asked about.
@@ -1554,20 +1562,17 @@ mod online {
         click(&mut h, "Mine");
         h.get_by_label("No themes of your own yet");
         press(&mut h, "Import");
-        type_in(&mut h, "Theme code or link", "kqmx-htzr");
-        press(&mut h, "Import theme");
-        assert!(says(&h, "This app has no theme with the code KQMX-HTZR."));
-        let link = "https://themespace.app/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10";
-        type_in(&mut h, "Theme code or link", link);
-        press(&mut h, "Import theme");
-        assert!(h.query_by_label_contains("This app is offline").is_some());
-        // This link carries the theme, so it needs nobody.
+        assert!(!says(&h, "Theme code or link"), "a code needs ThemeSpace");
+        for wrong in ["kqmx-htzr", "https://themespace.app/themes/SHJLK"] {
+            type_in(&mut h, "Theme JSON", wrong);
+            press(&mut h, "Import theme");
+            assert!(says(&h, "That isn't a theme's JSON."));
+        }
         let mut mine = shipped("nord").clone();
         mine.name = "Carried".to_owned();
-        let link = upload_link("https://themespace.app", &mine);
-        type_in(&mut h, "Theme code or link", &link);
+        type_in(&mut h, "Theme JSON", &mine.to_json());
         click(&mut h, "Import theme");
-        click(&mut h, "Add");
+        click(&mut h, "Keep");
         h.get_by_label("Now using Carried.");
         click(&mut h, "Copy Carried as JSON");
         h.get_by_label("Copied Carried as JSON.");

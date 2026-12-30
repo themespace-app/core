@@ -303,16 +303,25 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained(cx: &mut TestAppCont
     app.click("Add theme", cx);
     app.click("Import", cx);
     let add = |text: &str, then: &str, cx: &mut TestAppContext| {
-        let field = match text.starts_with('{') {
+        let online = cfg!(feature = "online");
+        let field = match text.starts_with('{') || !online {
             true => "Theme JSON",
             false => "Theme code or link",
         };
-        app.fill("Theme code or link", "", cx);
+        app.fill("Theme JSON", "", cx);
+        if online {
+            app.fill("Theme code or link", "", cx);
+        }
         app.fill(field, text, cx);
         app.click("Import theme", cx);
         assert!(app.shows(then, cx), "never saw {then:?}");
     };
-    let wrong = "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.";
+    let wrong = match cfg!(feature = "online") {
+        true => {
+            "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR."
+        }
+        false => "That isn't a theme's JSON.",
+    };
     add("hello", wrong, cx);
     app.click("Back", cx);
     app.click("Import", cx);
@@ -320,18 +329,20 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained(cx: &mut TestAppCont
     let refused = "Unsupported theme version. Choose a ThemeSpace version 1 JSON file.";
     add("{}", refused, cx);
     assert_eq!(app.saves.get(), 0, "a refused theme changes nothing");
-    let code = cx.update(|cx| settings(cx).code("dracula").unwrap().to_lowercase());
-    // A code doesn't say what it is, so it shows before the app wears it.
-    add(&code, "Dracula", cx);
-    assert_eq!(app.saves.get(), 0);
-    app.click("Choose another", cx);
-    add(&code, "Dracula", cx);
-    app.click("Add", cx);
-    assert!(app.shows("Now using Dracula.", cx));
-    cx.update(|cx| assert!(settings(cx).uses("dracula", Dark)));
-    app.click("Add theme", cx);
-    app.click("Import", cx);
-    app.fill("Theme JSON", "", cx);
+    #[cfg(feature = "online")]
+    {
+        let code = cx.update(|cx| settings(cx).code("dracula").unwrap().to_lowercase());
+        // A code doesn't say what it is, so it shows before the app wears it.
+        add(&code, "Dracula", cx);
+        assert_eq!(app.saves.get(), 0);
+        app.click("Choose another", cx);
+        add(&code, "Dracula", cx);
+        app.click("Add", cx);
+        assert!(app.shows("Now using Dracula.", cx));
+        cx.update(|cx| assert!(settings(cx).uses("dracula", Dark)));
+        app.click("Add theme", cx);
+        app.click("Import", cx);
+    }
     let mut mine = shipped("nord").clone();
     mine.id = "mine".to_owned();
     mine.name = "My own".to_owned();
@@ -999,7 +1010,7 @@ mod online {
     };
 
     use super::*;
-    use themespace_gpui::themespace::{Pasted, upload_link};
+    use themespace_gpui::themespace::Pasted;
 
     /// A stand-in for themespace.app that answers once for each path, in order.
     fn server(answers: &'static [(&str, bool)]) -> (String, thread::JoinHandle<()>) {
@@ -1389,22 +1400,20 @@ mod online {
         app.click("Mine", cx);
         assert!(app.shows("No themes of your own yet", cx));
         app.click("Import", cx);
-        app.fill("Theme code or link", "kqmx-htzr", cx);
-        app.click("Import theme", cx);
-        assert!(app.shows("This app has no theme with the code KQMX-HTZR.", cx));
-        let link = "https://themespace.app/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10";
-        app.fill("Theme code or link", link, cx);
-        app.click("Import theme", cx);
-        let offline =
-            "This app is offline, so it can't open this link. Use the theme's JSON instead.";
-        assert!(app.shows(offline, cx));
-        // This link carries the theme, so it needs nobody.
+        assert!(
+            !app.shows("Theme code or link", cx),
+            "a code needs ThemeSpace"
+        );
+        for wrong in ["kqmx-htzr", "https://themespace.app/themes/SHJLK"] {
+            app.fill("Theme JSON", wrong, cx);
+            app.click("Import theme", cx);
+            assert!(app.shows("That isn't a theme's JSON.", cx));
+        }
         let mut mine = shipped("nord").clone();
         mine.name = "Carried".to_owned();
-        let link = upload_link("https://themespace.app", &mine);
-        app.fill("Theme code or link", &link, cx);
+        app.fill("Theme JSON", &mine.to_json(), cx);
         app.click("Import theme", cx);
-        app.click("Add", cx);
+        app.click("Keep", cx);
         assert!(app.shows("Now using Carried.", cx));
         app.click("Copy Carried as JSON", cx);
         assert!(app.shows("Copied Carried as JSON.", cx));

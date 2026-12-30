@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test, { after } from "node:test";
-import { lookUp, signIn, signOut, type Code, type Login } from "../src/core/online";
+import { lookUp, readShared, signIn, signOut, type Code, type Login } from "../src/core/online";
 import { nord } from "./shared";
 
 type Answer = [status: number, body: object, location?: string];
@@ -99,4 +99,21 @@ test("a token goes to its own server only, and an ended one is said to have ende
   script([302, {}, `${address}/elsewhere`]);
   await assert.rejects(lookUp("KQMXHTZR", address, login), /Couldn't reach/);
   assert.equal(asked.length, 1, "never follows a redirect");
+});
+
+test("a website keeps someone's name and themes, and nothing else it's sent", () => {
+  const sent = {
+    server: address,
+    name: "Ada",
+    token: "secret",
+    themes: [{ theme: nord, code: "KQMXHTZR", access: "private", owner: "a" }, { theme: {}, code: "KQMXHTZS" }],
+  };
+  const kept = readShared(sent)!;
+  assert.deepEqual(kept, {
+    server: address,
+    name: "Ada",
+    themes: [{ theme: nord, code: "KQMXHTZR", private: true }],
+  });
+  assert.deepEqual(readShared(JSON.parse(JSON.stringify(kept))), kept, "it reads back what it kept");
+  for (const wrong of [null, "x", {}, { server: address }, { themes: [] }]) assert.equal(readShared(wrong), undefined);
 });

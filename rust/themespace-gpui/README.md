@@ -97,7 +97,7 @@ makes stays in your app's settings. "Upload to ThemeSpace" opens the website wit
 where they choose to save or publish it. Set `online` to `false` to turn all of it
 off while the app runs.
 
-Themes come in by code, pasted JSON, or a file chosen with GPUI's own file window
+Themes come in as pasted JSON, online by code or link, or as a file chosen with GPUI's own file window
 or dropped on the panel. The `files` feature adds making a theme from an image,
 which stays on the computer.
 

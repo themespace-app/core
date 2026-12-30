@@ -4,6 +4,7 @@ import {
   lookUp,
   lookUpPublished,
   NoTheme,
+  openAccount,
   openPrivate,
   signIn,
   signOut,
@@ -20,7 +21,7 @@ import { useSession, useStore } from "./provider";
 export type Online = {
   online: boolean;
   server: string;
-  /** Someone signs in with a code here, instead of a window that hands over one theme. */
+  /** Someone signs in with a code here, instead of a window that sends a copy of their themes. */
   signsIn: boolean;
   openPage: (address: string) => void;
   appName?: string;
@@ -36,9 +37,13 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
   const store = useStore(),
     { say, editing, tryOut } = useSession();
   const here = server.replace(/\/+$/, "");
-  const hasAccount = online && signsIn;
+  // Only a page on the web can be sent something. The server can't tell, so it says yes.
+  const canAsk = useSyncExternalStore(() => () => {}, canOpenPrivate, () => true);
+  const hasAccount = online && (signsIn || canAsk);
   const kept = useSyncExternalStore(store.subscribe, store.login, () => undefined);
-  const login = hasAccount && kept?.server === here ? kept : undefined;
+  const login = online && signsIn && kept?.server === here ? kept : undefined;
+  const sent = useSyncExternalStore(store.subscribe, store.shared, () => undefined);
+  const shared = online && !signsIn && sent?.server === here ? sent : undefined;
   const [busy, setBusy] = useState(false),
     /** What a code or link turned out to be. */
     [found, setFound] = useState<Added>(),
@@ -51,7 +56,8 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
 
   function leave() {
     if (login) void signOut(login);
-    store.setLogin(undefined);
+    if (signsIn) store.setLogin(undefined);
+    else store.setShared(undefined);
   }
   /** Keeps a theme and uses it. */
   async function use(added: Added) {
@@ -99,6 +105,8 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
   }
 
   async function read(entered: string, addOnly = false): Promise<Outcome> {
+    // Offline, the page asks for nothing else.
+    if (!online && !/^[\s\ufeff]*[[{]/.test(entered)) throw new Error("That isn't a theme's JSON.");
     const pasted = readPasted(entered);
     if ("theme" in pasted) {
       if (addOnly) return { said: await use(pasted), closes: true };
@@ -114,16 +122,27 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
       const said = `Added ${themes.length === 1 ? themes[0].name : count(themes)}.`;
       return { said, closes: true };
     }
-    if ("published" in pasted) {
-      if (online) return show(await lookUpPublished(pasted.published, server));
-      throw new Error(
-        "This app is offline, so it can't open this link. Use the theme's JSON instead.",
-      );
-    }
+    if ("published" in pasted) return show(await lookUpPublished(pasted.published, server));
     const theme = await store.catalog.byCode(pasted.code);
     if (theme) return show({ theme, code: pasted.code });
-    if (online) return show(await lookUp(pasted.code, server, login));
-    throw new Error(`This app has no theme with the code ${showCode(pasted.code)}.`);
+    const own = shared?.themes.find((f) => f.code === pasted.code);
+    return show(own ?? (await lookUp(pasted.code, server, login)));
+  }
+
+  /** Asks for a copy of someone's name and themes, in a ThemeSpace window. */
+  async function ask() {
+    const stop = new AbortController();
+    // Before anything is waited for, or the browser blocks the window.
+    const asked = openAccount(server, AbortSignal.any([stop.signal, leaving.current!.signal]));
+    say(undefined);
+    setSigningIn({ cancel: () => stop.abort() });
+    try {
+      const next = await asked;
+      if (next) store.setShared(next);
+    } catch (error) {
+      say({ text: (error as Error).message, problem: true });
+    }
+    setSigningIn(undefined);
   }
 
   /** Asks for a code to approve, opens the browser at it, then opens `code`, if there's one. */
@@ -156,11 +175,14 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
     hasAccount,
     signsIn,
     login,
+    shared,
+    /** Whether there's someone whose themes can be shown. */
+    isIn: !!(login ?? shared),
     busy,
     signingIn,
     openPage,
     leave,
-    enter,
+    enter: (code?: string) => (signsIn ? enter(code) : ask()),
     /** Adds what someone typed, pasted or chose. */
     bring: (entered: string) => work(() => read(entered)),
     /** Adds a file's themes, without trying one first. */
@@ -186,8 +208,13 @@ export function useAccount({ online, server, signsIn, openPage, appName }: Onlin
 }
 export type Account = ReturnType<typeof useAccount>;
 
-const who = ({ login }: Account) =>
-  login?.name ? `Signed in as ${login.name}` : "Signed in to ThemeSpace";
+const who = ({ login, shared }: Account) => {
+  const name = (login ?? shared)?.name;
+  // A website has a copy of their themes, not a sign-in.
+  if (shared) return name ? `Connected as ${name}` : "Connected to ThemeSpace";
+  return name ? `Signed in as ${name}` : "Signed in to ThemeSpace";
+};
+const out = ({ shared }: Account) => (shared ? "Disconnect" : "Sign out");
 
 /** The round button beside "Add theme": the account, and every theme in one file. */
 export function AccountButton({
@@ -204,11 +231,23 @@ export function AccountButton({
   onExport: () => void;
   onImport: () => void;
 }) {
-  const { hasAccount, login } = account;
-  const first = [...(login?.name?.trim() ?? "")][0]?.toUpperCase();
+  const { hasAccount, login, shared, isIn } = account;
+  const first = [...((login ?? shared)?.name?.trim() ?? "")][0]?.toUpperCase();
   const items: MenuItem[] = [
-    ...(login
-      ? [{ label: who(account) }, { label: "Themes in your account", run: onMine }]
+    ...(isIn
+      ? [
+          { label: who(account) },
+          { label: "Themes in your account", run: onMine },
+          ...(shared
+            ? [
+                {
+                  label: "Update from ThemeSpace",
+                  run: () => void account.enter(),
+                  disabled: !!account.signingIn,
+                },
+              ]
+            : []),
+        ]
       : hasAccount
         ? [
             {
@@ -221,34 +260,34 @@ export function AccountButton({
     { label: "Export your themes", run: onExport, disabled: !any, apart: hasAccount },
     { label: "Import themes", run: onImport },
     // Last, away from the rest.
-    ...(login ? [{ label: "Sign out", run: account.leave, apart: true }] : []),
+    ...(isIn ? [{ label: out(account), run: account.leave, apart: true }] : []),
   ];
   return (
     <Menu
       label={hasAccount ? "Account" : "Export or import themes"}
       hint={
-        login
+        isIn
           ? who(account)
           : hasAccount
             ? "Sign in, or export and import your themes"
             : "Export or import your themes"
       }
-      className={`tsp-button tsp-round${login ? " tsp-primary" : ""}`}
+      className={`tsp-button tsp-round${isIn ? " tsp-primary" : ""}`}
       items={items}
     >
-      {login && first ? first : hasAccount ? <User /> : <More />}
+      {isIn && first ? first : hasAccount ? <User /> : <More />}
     </Menu>
   );
 }
 
 /** Whose account it is, and a way out. */
 export function AccountLine({ account }: { account: Account }) {
-  if (!account.login) return null;
+  if (!account.isIn) return null;
   return (
     <div className="tsp-row tsp-account">
       <span>{who(account)}</span>
       <button type="button" className="tsp-button" onClick={account.leave}>
-        Sign out
+        {out(account)}
       </button>
     </div>
   );
@@ -285,7 +324,11 @@ export function SignInStep({ account }: { account: Account }) {
     <div className="tsp-step" role="status">
       <div className="tsp-row">
         <Waiting>
-          {shown ? "Approve this code in your browser to sign in" : "Getting a code from ThemeSpace…"}
+          {shown
+            ? "Approve this code in your browser to sign in"
+            : account.signsIn
+              ? "Getting a code from ThemeSpace…"
+              : "Continue in the ThemeSpace window"}
         </Waiting>
         {!shown && stop}
       </div>

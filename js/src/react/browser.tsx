@@ -269,7 +269,7 @@ function Library({
       )}
       {message}
       {tab === "mine" && account.signingIn && <SignInStep account={account} />}
-      {tab === "mine" && account.hasAccount && !account.login && !account.signingIn && (
+      {tab === "mine" && account.hasAccount && !account.isIn && !account.signingIn && (
         <Offer
           why="Sign in to see your ThemeSpace themes."
           action="Sign in"
@@ -441,7 +441,7 @@ function Nothing({
 
 const example = `{\n  "schemaVersion": 1,\n  "name": "Rosewood",\n  "modes": { … }\n}`;
 
-/** Bringing in a theme with a code or link, a file, or pasted JSON. */
+/** Bringing in a theme with a file or pasted JSON, and online with a code or link. */
 function Importing({ account, message, online, onMove, onClose }: Shared) {
   const { say, message: said } = useSession(),
     { catalog } = useStore();
@@ -499,30 +499,34 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
     >
       <div className="tsp-fields">
         {message}
-        <label className="tsp-field">
-          Theme code or link
-          <input
-            className="tsp-input"
-            aria-invalid={!!said?.problem && !!code.trim()}
-            value={code}
-            readOnly={waiting}
-            placeholder="KQMX-HTZR"
-            autoComplete="off"
-            spellCheck={false}
-            onChange={typing(setCode)}
-          />
-        </label>
-        {account.busy ? (
-          <Waiting>Looking it up…</Waiting>
-        ) : (
-          !account.signingIn && (
-            <p className="tsp-quiet">
-              From a theme's page on ThemeSpace, or someone who shared theirs.
-            </p>
-          )
+        {online && (
+          <>
+            <label className="tsp-field">
+              Theme code or link
+              <input
+                className="tsp-input"
+                aria-invalid={!!said?.problem && !!code.trim()}
+                value={code}
+                readOnly={waiting}
+                placeholder="KQMX-HTZR"
+                autoComplete="off"
+                spellCheck={false}
+                onChange={typing(setCode)}
+              />
+            </label>
+            {account.busy ? (
+              <Waiting>Looking it up…</Waiting>
+            ) : (
+              !account.signingIn && (
+                <p className="tsp-quiet">
+                  From a theme's page on ThemeSpace, or someone who shared theirs.
+                </p>
+              )
+            )}
+            <SignInStep account={account} />
+            <p className="tsp-or">OR USE A FILE OR JSON</p>
+          </>
         )}
-        <SignInStep account={account} />
-        <p className="tsp-or">OR USE A FILE OR JSON</p>
         <DropBox
           title="Theme file"
           hint="Drop a ThemeSpace .json file, or choose one"
@@ -704,7 +708,7 @@ function useExplore(wanted: boolean, query: string, server: string) {
 }
 
 /** The themes of the account someone's signed in to, asked for once. */
-function useSaved(wanted: boolean, { login, ended }: Account) {
+function useSaved(wanted: boolean, { login, shared, ended }: Account) {
   const [answer, setAnswer] = useState<{ token: string; found: Published[]; problem?: string }>();
   const token = login?.token,
     loaded = !!answer && answer.token === token;
@@ -726,7 +730,7 @@ function useSaved(wanted: boolean, { login, ended }: Account) {
     // `ended` is another function each time.
   }, [wanted, login, loaded]);
   return {
-    found: loaded ? answer.found : [],
+    found: loaded ? answer.found : (shared?.themes ?? []),
     problem: loaded ? answer.problem : undefined,
     loading: !!login && !loaded,
     retry: () => setAnswer(undefined),

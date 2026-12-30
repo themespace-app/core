@@ -36,6 +36,7 @@ export {
   lookUp,
   lookUpPublished,
   NoTheme,
+  openAccount,
   openPrivate,
   savedThemes,
   signIn,
@@ -43,6 +44,7 @@ export {
   type Code,
   type Found,
   type Login,
+  type Shared,
 } from "./core/online";
 export {
   add,

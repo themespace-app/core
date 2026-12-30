@@ -1,6 +1,6 @@
 import type { Appearance } from "../../../lib/theme";
 import { everything, type Catalog } from "./catalog";
-import type { Login } from "./online";
+import { readShared, type Login, type Shared } from "./online";
 import { snapshot, snapshotKey, systemDark, wear } from "./css";
 import { modeOf, readSettings, startWith, type Settings } from "./settings";
 
@@ -44,6 +44,28 @@ export function createThemeStore({
         : undefined;
     } catch {
       return undefined;
+    }
+  }
+
+  const sharedKey = `${storageKey}:account`;
+  let shared = loadShared();
+  function loadShared(): Shared | undefined {
+    if (!inBrowser || storageKey === null) return undefined;
+    try {
+      return readShared(JSON.parse(localStorage.getItem(sharedKey) ?? "null"));
+    } catch {
+      return undefined;
+    }
+  }
+  /** Keeps something beside the settings, or forgets it. */
+  function keep(key: string, value: object | undefined) {
+    tell();
+    if (storageKey === null) return;
+    try {
+      if (value) localStorage.setItem(key, JSON.stringify(value));
+      else localStorage.removeItem(key);
+    } catch {
+      // It lasts until the page closes.
     }
   }
 
@@ -111,14 +133,14 @@ export function createThemeStore({
     /** Keeps a sign-in apart from the settings, or forgets it. */
     setLogin(next: Login | undefined) {
       login = next;
-      tell();
-      if (storageKey === null) return;
-      try {
-        if (next) localStorage.setItem(loginKey, JSON.stringify(next));
-        else localStorage.removeItem(loginKey);
-      } catch {
-        // It lasts until the page closes.
-      }
+      keep(loginKey, next);
+    },
+    /** The copy of someone's name and saved themes that they sent this website. */
+    shared: () => shared,
+    /** Keeps such a copy apart from the settings, or forgets it. */
+    setShared(next: Shared | undefined) {
+      shared = next;
+      keep(sharedKey, next);
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -129,9 +151,10 @@ export function createThemeStore({
       const system = matchMedia(systemDark);
       const onStorage = ({ key }: StorageEvent) => {
         // A null key means everything was cleared.
-        if (storageKey === null || ![null, storageKey, loginKey].includes(key)) return;
-        if (key !== storageKey) login = loadLogin();
-        if (key !== loginKey) settings = load() ?? initial;
+        if (storageKey === null || ![null, storageKey, loginKey, sharedKey].includes(key)) return;
+        if (key === null || key === loginKey) login = loadLogin();
+        if (key === null || key === sharedKey) shared = loadShared();
+        if (key === null || key === storageKey) settings = load() ?? initial;
         show();
       };
       system.addEventListener("change", show);

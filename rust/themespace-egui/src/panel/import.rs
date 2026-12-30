@@ -1,4 +1,4 @@
-//! Bringing in a theme with a code, a file or pasted JSON.
+//! Bringing in a theme with a file or pasted JSON, and online with a code or link.
 use super::*;
 
 const EXAMPLE: &str =
@@ -29,39 +29,41 @@ impl AppearancePanel {
                 this.say(ui);
                 ui.add_space(6.0);
             }
-            let label = ui.label(look::strong("Theme code or link"));
-            let width = ui.available_width();
-            let field = look::field(ui, &mut import.code)
-                .id_salt("themespace-entry")
-                .hint_text("KQMX-HTZR")
-                .desired_width(width);
-            let field = ui.add_enabled(!waiting, field).labelled_by(label.id);
-            if field.changed() {
-                this.message = None;
-            }
-            add |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if this.is_looking_up() {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label("Looking it up…");
-                });
-            } else if !this.is_signing_in() {
-                look::quiet(
+            if this.is_online() {
+                let label = ui.label(look::strong("Theme code or link"));
+                let width = ui.available_width();
+                let field = look::field(ui, &mut import.code)
+                    .id_salt("themespace-entry")
+                    .hint_text("KQMX-HTZR")
+                    .desired_width(width);
+                let field = ui.add_enabled(!waiting, field).labelled_by(label.id);
+                if field.changed() {
+                    this.message = None;
+                }
+                add |= field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if this.is_looking_up() {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label("Looking it up…");
+                    });
+                } else if !this.is_signing_in() {
+                    look::quiet(
+                        ui,
+                        "From a theme's page on ThemeSpace, or someone who shared theirs.",
+                    );
+                }
+                #[cfg(feature = "online")]
+                this.sign_in(ui, colors);
+                ui.add_space(8.0);
+                look::divider(
                     ui,
-                    "From a theme's page on ThemeSpace, or someone who shared theirs.",
+                    match cfg!(feature = "files") {
+                        true => "OR USE A FILE OR JSON",
+                        false => "OR USE JSON",
+                    },
                 );
+                ui.add_space(4.0);
             }
-            #[cfg(feature = "online")]
-            this.sign_in(ui, colors);
-            ui.add_space(8.0);
-            look::divider(
-                ui,
-                match cfg!(feature = "files") {
-                    true => "OR USE A FILE OR JSON",
-                    false => "OR USE JSON",
-                },
-            );
-            ui.add_space(4.0);
             #[cfg(feature = "files")]
             {
                 this.drop_zone(ui, settings, &mut import, waiting);
@@ -221,7 +223,12 @@ impl AppearancePanel {
             code,
             private: false,
         };
+        // Offline, the page asks for nothing else.
+        let is_json = entry
+            .trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+            .starts_with(['{', '[']);
         let problem = match Pasted::read(entry) {
+            _ if !self.is_online() && !is_json => "That isn't a theme's JSON.".to_owned(),
             Err(error) => error.to_string(),
             Ok(Pasted::Theme(theme)) => {
                 let added = brought(*theme, None);
@@ -254,8 +261,7 @@ impl AppearancePanel {
                 if self.online {
                     return self.look_up(ui.ctx(), Wanted::Code(code));
                 }
-                let code = show_code(&code);
-                format!("This app has no theme with the code {code}.")
+                format!("This app has no theme with the code {}.", show_code(&code))
             }
             Ok(Pasted::Published(id)) => {
                 #[cfg(feature = "online")]

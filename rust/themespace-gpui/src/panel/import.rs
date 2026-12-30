@@ -38,6 +38,34 @@ impl AppearancePanel {
         } else {
             None
         };
+        // Offline there's nowhere to look one up.
+        let code = self.is_online().then(|| {
+            v_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Theme code or link"),
+                )
+                .child(
+                    Input::new(&self.code)
+                        .aria_label("Theme code or link")
+                        .disabled(waiting),
+                )
+                .children(status)
+                .children(self.signing_in_box(cx))
+                .child(
+                    h_flex()
+                        .gap_3()
+                        .my_2()
+                        .text_xs()
+                        .text_color(cx.theme().muted_foreground)
+                        .child(div().flex_1().h(px(1.)).bg(cx.theme().border))
+                        .child("OR USE A FILE OR JSON")
+                        .child(div().flex_1().h(px(1.)).bg(cx.theme().border)),
+                )
+        });
         let fields = v_flex()
             .id("themespace-import-fields")
             .flex_shrink(1.)
@@ -45,29 +73,7 @@ impl AppearancePanel {
             .overflow_y_scrollbar()
             .gap_2()
             .children(self.say(cx))
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Theme code or link"),
-            )
-            .child(
-                Input::new(&self.code)
-                    .aria_label("Theme code or link")
-                    .disabled(waiting),
-            )
-            .children(status)
-            .children(self.signing_in_box(cx))
-            .child(
-                h_flex()
-                    .gap_3()
-                    .my_2()
-                    .text_xs()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(div().flex_1().h(px(1.)).bg(cx.theme().border))
-                    .child("OR USE A FILE OR JSON")
-                    .child(div().flex_1().h(px(1.)).bg(cx.theme().border)),
-            )
+            .children(code)
             .child(self.drop_zone(waiting, cx))
             .child(
                 div()
@@ -291,7 +297,12 @@ impl AppearancePanel {
             code,
             private: false,
         };
+        // Offline, the page asks for nothing else.
+        let is_json = entry
+            .trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+            .starts_with(['{', '[']);
         let problem = match Pasted::read(entry) {
+            _ if !self.is_online() && !is_json => "That isn't a theme's JSON.".to_owned(),
             Err(error) => error.to_string(),
             Ok(Pasted::Theme(theme)) => {
                 let added = brought(*theme, None);
