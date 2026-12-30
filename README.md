@@ -47,12 +47,12 @@ writes the themes they ship and the answers their tests must match.
 
 ## Working on it
 
-You need Node 22.13 or newer, and Rust.
+You need Node 22.13 or newer (24.15 for the panel in other frameworks), and Rust.
 
 ```sh
 npm ci && npm run check
 cd js && npm ci && npm run check
-node frameworks/check.mjs next-16-app
+bash frameworks/build.sh check && node frameworks/check.mjs next-16-app
 cd rust && cargo test --workspace --all-features
 cd rust/themespace-gpui && cargo test --features online,inspect
 ```

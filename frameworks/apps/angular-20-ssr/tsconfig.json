@@ -1,0 +1,5 @@
+{
+  "compilerOptions": { "strict": true, "target": "ES2022", "module": "preserve", "experimentalDecorators": true, "importHelpers": true, "skipLibCheck": true, "types": ["node"] },
+  "angularCompilerOptions": { "strictTemplates": true },
+  "include": ["src"]
+}
