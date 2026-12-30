@@ -24,7 +24,6 @@ const props = {
   popup: part,
   online: part,
   server: String,
-  signIn: String as PropType<PanelProps["signIn"]>,
   appName: String,
   openPage: Function as PropType<PanelProps["openPage"]>,
   className: String,

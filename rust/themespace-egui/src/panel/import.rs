@@ -66,7 +66,7 @@ impl AppearancePanel {
             }
             #[cfg(feature = "files")]
             {
-                this.drop_zone(ui, settings, &mut import, waiting);
+                this.drop_zone(ui, &mut import, waiting);
                 ui.add_space(10.0);
             }
             let label = ui.label(look::strong("Theme JSON"));
@@ -128,7 +128,7 @@ impl AppearancePanel {
 
     /// Takes a theme file, chosen or dropped.
     #[cfg(feature = "files")]
-    fn drop_zone(&mut self, ui: &mut Ui, settings: &mut Settings, import: &mut Import, off: bool) {
+    fn drop_zone(&mut self, ui: &mut Ui, import: &mut Import, off: bool) {
         let over = ui.input(|i| !i.raw.hovered_files.is_empty());
         let mut frame = look::card(ui).inner_margin(egui::Margin::symmetric(16, 12));
         if over {
@@ -156,11 +156,7 @@ impl AppearancePanel {
         if let Some(file) = dropped
             && !off
         {
-            let bytes = file.bytes().map_err(themespace::Error);
-            match bytes.and_then(|bytes| files::theme(&bytes)) {
-                Ok(text) => self.add(ui, settings, &text),
-                Err(error) => self.message = Some(Message::Problem(error.to_string())),
-            }
+            import.file = Some(files::dropped(ui.ctx(), file, files::theme));
         }
     }
 

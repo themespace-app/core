@@ -5,9 +5,9 @@ import { createCatalog, pick } from "@themespace/svelte/core";
 
 setupThemeSpace({ catalog: createCatalog([pick("nord")]), storageKey: null });
 export const props: ComponentProps<typeof AppearancePanel>[] = [
-  { online: true, signIn: "code", openPage: (address) => address.trim() },
-  // @ts-expect-error There's no such way to sign in.
-  { signIn: "email" },
+  { online: true, appName: "Notebook", openPage: (address) => address.trim() },
+  // @ts-expect-error It's a name.
+  { appName: 5 },
 ];
 export const read = () => {
   const theme = useThemeSpace();

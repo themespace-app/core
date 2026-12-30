@@ -48,6 +48,21 @@ pub fn app_name() -> String {
     if name.is_empty() { "app" } else { name }.to_owned()
 }
 
+/// Saves a text file to someone's downloads, for the panels in a web page.
+#[cfg(target_family = "wasm")]
+#[doc(hidden)]
+pub fn download(name: &str, text: &str) -> Option<()> {
+    use wasm_bindgen::JsCast as _;
+    let page = web_sys::window()?.document()?;
+    let link = page.create_element("a").ok()?;
+    let text: String = text.bytes().map(|b| format!("%{b:02X}")).collect();
+    let address = format!("data:application/json,{text}");
+    link.set_attribute("href", &address).ok()?;
+    link.set_attribute("download", name).ok()?;
+    link.dyn_into::<web_sys::HtmlElement>().ok()?.click();
+    Some(())
+}
+
 /// Why a theme file was refused, in words for the person who chose it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error(pub String);

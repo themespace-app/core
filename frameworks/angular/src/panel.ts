@@ -40,8 +40,6 @@ export class AppearancePanel {
   readonly online = input(undefined, { transform: onOff });
   /** Where codes and published themes come from. */
   readonly server = input<string>();
-  /** How someone opens their private themes. Use `code` only in a desktop app. */
-  readonly signIn = input<"window" | "code">();
   /** What people see your app called when they approve its sign-in. */
   readonly appName = input<string>();
   /** Opens a page in the person's browser, where `window.open` doesn't. */
@@ -59,7 +57,6 @@ export class AppearancePanel {
       popup: this.popup(),
       online: this.online(),
       server: this.server(),
-      signIn: this.signIn(),
       appName: this.appName(),
       openPage: this.openPage(),
       className: this.className(),

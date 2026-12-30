@@ -4,9 +4,9 @@ import { AppearancePanel, themeSpacePlugin, useThemeSpace } from "../dist/index.
 import { createCatalog, pick } from "../dist/core.js";
 
 themeSpacePlugin({ catalog: createCatalog([pick("nord")]), storageKey: null });
-h(AppearancePanel, { online: true, signIn: "code", openPage: (address) => address.trim() });
-// @ts-expect-error There's no such way to sign in.
-h(AppearancePanel, { signIn: "email" });
+h(AppearancePanel, { online: true, appName: "Notebook", openPage: (address) => address.trim() });
+// @ts-expect-error It's a name.
+h(AppearancePanel, { appName: 5 });
 export const read = () => {
   const { appearance, settings, setSettings } = useThemeSpace();
   setSettings({ ...settings.value, mode: appearance.value });

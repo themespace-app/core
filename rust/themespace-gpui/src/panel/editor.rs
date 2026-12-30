@@ -1,9 +1,5 @@
 //! Making a theme while the app wears it.
-use std::{
-    cell::Cell,
-    rc::Rc,
-    time::{Duration, Instant},
-};
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 use gpui_kit::{
     Anchor, Bounds, ClickEvent, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point,
@@ -16,11 +12,9 @@ use gpui_kit::{
     deferred, point,
 };
 use themespace::{Colors, GROUPS, ROLES, Shade};
+use web_time::Instant;
 #[cfg(feature = "files")]
-use {
-    gpui_kit::{ExternalPaths, PathPromptOptions},
-    std::path::PathBuf,
-};
+use {gpui_kit::ExternalPaths, std::path::PathBuf};
 
 use super::{inspector::Inspector, *};
 
@@ -1078,9 +1072,34 @@ impl AppearancePanel {
         )
     }
 
-    #[cfg(feature = "files")]
+    #[cfg(all(feature = "files", target_family = "wasm"))]
     fn choose_image(&mut self, cx: &mut Context<Self>) {
-        let chosen = cx.prompt_for_paths(PathPromptOptions {
+        let chosen = import::choose("Image", &["png", "jpg", "jpeg", "webp", "gif"]);
+        self.message = None;
+        let task = cx.spawn(async move |this, cx| {
+            let bytes = chosen.await;
+            let _ = this.update(cx, |this, cx| match bytes {
+                Some(bytes) => {
+                    let pixels = crate::files::image(&bytes);
+                    this.take_image(Task::ready(pixels), cx);
+                }
+                None => {
+                    if let Some(editor) = &mut this.editor {
+                        editor.image = None;
+                    }
+                    cx.notify();
+                }
+            });
+        });
+        if let Some(editor) = &mut self.editor {
+            editor.image = Some(task);
+        }
+        cx.notify();
+    }
+
+    #[cfg(all(feature = "files", not(target_family = "wasm")))]
+    fn choose_image(&mut self, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
             files: true,
             directories: false,
             multiple: false,
@@ -1116,6 +1135,16 @@ impl AppearancePanel {
             let bytes = std::fs::read(&path).map_err(|_| unreadable())?;
             crate::files::image(&bytes)
         });
+        self.take_image(reading, cx);
+    }
+
+    /// Makes the theme from a picture's pixels, once they're read.
+    #[cfg(feature = "files")]
+    fn take_image(
+        &mut self,
+        reading: Task<Result<Vec<u8>, themespace::Error>>,
+        cx: &mut Context<Self>,
+    ) {
         let task = cx.spawn(async move |this, cx| {
             let pixels = reading.await;
             let _ = this.update_in(cx, |this, window, cx| {

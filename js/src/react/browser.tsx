@@ -269,7 +269,7 @@ function Library({
       )}
       {message}
       {tab === "mine" && account.signingIn && <SignInStep account={account} />}
-      {tab === "mine" && account.hasAccount && !account.isIn && !account.signingIn && (
+      {tab === "mine" && account.hasAccount && !account.login && !account.signingIn && (
         <Offer
           why="Sign in to see your ThemeSpace themes."
           action="Sign in"
@@ -708,7 +708,7 @@ function useExplore(wanted: boolean, query: string, server: string) {
 }
 
 /** The themes of the account someone's signed in to, asked for once. */
-function useSaved(wanted: boolean, { login, shared, ended }: Account) {
+function useSaved(wanted: boolean, { login, ended }: Account) {
   const [answer, setAnswer] = useState<{ token: string; found: Published[]; problem?: string }>();
   const token = login?.token,
     loaded = !!answer && answer.token === token;
@@ -730,7 +730,7 @@ function useSaved(wanted: boolean, { login, shared, ended }: Account) {
     // `ended` is another function each time.
   }, [wanted, login, loaded]);
   return {
-    found: loaded ? answer.found : (shared?.themes ?? []),
+    found: loaded ? answer.found : [],
     problem: loaded ? answer.problem : undefined,
     loading: !!login && !loaded,
     retry: () => setAnswer(undefined),

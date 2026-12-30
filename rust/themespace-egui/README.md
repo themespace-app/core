@@ -105,6 +105,9 @@ sign-in is kept; set it to `None` to never ask. The panel opens pages and copies
 egui, so in eframe keep the `links` and `clipboard` features on (they are by
 default).
 
+In an egui app on the web, `online` waits for each answer on the page's only thread, so
+the page stops for that moment. The sign-in is kept in the page's storage.
+
 ## Sharing with other apps
 
 On Linux, people can share the themes they make or add with their other apps that use

@@ -4,9 +4,9 @@ import { createCatalog, pick } from "../dist/core.js";
 
 export const App = () => (
   <ThemeSpaceProvider catalog={createCatalog([pick("nord")])} storageKey={null}>
-    <AppearancePanel online signIn="code" openPage={(address) => address.trim()} />
-    {/* @ts-expect-error There's no such way to sign in. */}
-    <AppearancePanel signIn="email" />
+    <AppearancePanel online appName="Notebook" openPage={(address) => address.trim()} />
+    {/* @ts-expect-error It's a name. */}
+    <AppearancePanel appName={5} />
   </ThemeSpaceProvider>
 );
 export const read = () => {

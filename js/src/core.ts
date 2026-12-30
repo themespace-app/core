@@ -30,21 +30,17 @@ export {
 } from "./core/draft";
 export { readPasted, themeLink, uploadLink, type Pasted } from "./core/link";
 export {
-  canOpenPrivate,
   defaultServer,
   explore,
   lookUp,
   lookUpPublished,
   NoTheme,
-  openAccount,
-  openPrivate,
   savedThemes,
   signIn,
   signOut,
   type Code,
   type Found,
   type Login,
-  type Shared,
 } from "./core/online";
 export {
   add,

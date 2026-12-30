@@ -36,21 +36,15 @@ export type AppearancePanelProps = {
    */
   popup?: boolean;
   /**
-   * Themes people publish, codes and links from ThemeSpace, and uploading. The server is asked only when
-   * someone uses one of them.
+   * Signing in to ThemeSpace, themes people publish, codes and links, and uploading. The
+   * server is asked only when someone uses one of them.
    */
   online?: boolean;
   /** Where codes and published themes come from. */
   server?: string;
   /**
-   * How someone gets the themes in their account. On a website, a ThemeSpace `window` sends
-   * a copy of them and their name, but no key to the account. Use `code` only in a desktop app: it signs the app in, and keeps a
-   * token in its storage.
-   */
-  signIn?: "window" | "code";
-  /**
    * What people see your app called when they approve its sign-in, and in their account's
-   * list of signed-in apps.
+   * list of signed-in apps. A website is called by its address without one.
    */
   appName?: string;
   /** Opens a page in the person's browser, where `window.open` doesn't. */
@@ -69,7 +63,6 @@ export function AppearancePanel({
   popup = true,
   online = false,
   server = defaultServer,
-  signIn = "window",
   appName,
   openPage = openTab,
   className = "",
@@ -79,7 +72,7 @@ export function AppearancePanel({
     session = useSession();
   const { message, say, editing } = session;
   const [browsing, setBrowsing] = useState<Browsing>();
-  const reach = { online, server, signsIn: signIn === "code", openPage, appName };
+  const reach = { online, server, openPage, appName };
   const account = useAccount(
     reach,
     () => close(),

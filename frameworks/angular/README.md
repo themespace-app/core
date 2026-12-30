@@ -33,7 +33,7 @@ import { AppearancePanel } from "@themespace/angular";
 export class Settings {}
 ```
 
-Its inputs are the panel's props: `online`, `server`, `appName`, `signIn`, `openPage`,
+Its inputs are the panel's props: `online`, `server`, `appName`, `openPage`,
 `className`, and `modes`, `themes`, `library`, `sliders` or `popup` with `="false"` to turn a
 part off. `provideThemeSpace` takes the same options as the React provider.
 

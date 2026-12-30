@@ -15,14 +15,19 @@ default = ["files"]
 # no network code. With it, themespace.app is asked only for what someone opens.
 online = ["themespace/online"]
 # Choosing a theme file, and making a theme from an image.
-files = ["dep:image", "dep:pollster", "dep:rfd"]
+files = ["dep:image", "dep:pollster", "dep:rfd", "dep:wasm-bindgen-futures"]
 
 [dependencies]
 egui = { version = "0.38", default-features = false }
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"], optional = true }
-pollster = { version = "0.4", optional = true }
 rfd = { version = "0.18", optional = true }
 themespace = { version = "0.1.0", path = "../themespace" }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+pollster = { version = "0.4", optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+wasm-bindgen-futures = { version = "0.4", optional = true }
 
 [dev-dependencies]
 eframe = { version = "0.38", default-features = false, features = ["clipboard", "default_fonts", "glow", "links", "wayland", "x11", "persistence"] }

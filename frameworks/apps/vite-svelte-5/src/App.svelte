@@ -11,7 +11,7 @@
   {/each}
   <output data-appearance>{theme.appearance}</output>
   {#if page === "Settings"}
-    <AppearancePanel signIn="window" />
+    <AppearancePanel />
   {:else}
     <p>Trains leave at 9:12.</p>
   {/if}

@@ -111,6 +111,10 @@ fonts and name. They see your app as its program's name when they approve it and
 in their account, so set `app_name` to its real one. `login_file` is where the
 sign-in is kept; set it to `None` to never ask.
 
+In a GPUI app on the web, `online` waits for each answer on the page's only thread, so
+the page stops for that moment. The sign-in is kept in the page's storage. The
+`inspect` feature doesn't build for the web.
+
 ## Sharing with other apps
 
 On Linux, people can share the themes they make or add with their other apps that use

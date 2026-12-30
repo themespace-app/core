@@ -1,5 +1,6 @@
 //! The round button beside "Add theme": the ThemeSpace account, and every theme
 //! made or added here in one file.
+#[cfg(not(target_family = "wasm"))]
 use std::path::PathBuf;
 
 use gpui_kit::{
@@ -146,6 +147,21 @@ impl AppearancePanel {
     fn export(&mut self, cx: &mut Context<Self>) {
         let file = settings(cx).export();
         let count = themes(settings(cx).added().len());
+        #[cfg(target_family = "wasm")]
+        {
+            // A web page can only save to the person's downloads.
+            match themespace::download("themes.json", &file) {
+                Some(()) => self.tell(format!("Saved your {count} to themes.json."), cx),
+                None => self.problem("That file couldn't be saved.", cx),
+            }
+            return;
+        }
+        #[cfg(not(target_family = "wasm"))]
+        self.export_to(file, count, cx);
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn export_to(&mut self, file: String, count: String, cx: &mut Context<Self>) {
         let home = std::env::home_dir().unwrap_or_else(|| PathBuf::from("."));
         let chosen = cx.prompt_for_new_path(&home, Some("themes.json"));
         self.message = None;

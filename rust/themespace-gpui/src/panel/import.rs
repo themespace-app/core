@@ -2,7 +2,7 @@
 use std::path::PathBuf;
 
 use gpui_kit::{
-    ExternalPaths, PathPromptOptions,
+    ExternalPaths,
     component::input::{Input, Textarea},
 };
 use themespace::Error;
@@ -179,8 +179,28 @@ impl AppearancePanel {
     }
 
     /// Asks for a theme file, and brings in what's in it.
+    #[cfg(target_family = "wasm")]
     pub(super) fn choose_theme_file(&mut self, bring: Bring, cx: &mut Context<Self>) {
-        let chosen = cx.prompt_for_paths(PathPromptOptions {
+        let chosen = choose("Themes", &["json"]);
+        self.message = None;
+        self.file = Some(cx.spawn(async move |this, cx| {
+            let bytes = chosen.await;
+            let _ = this.update(cx, |this, cx| {
+                this.file = None;
+                match bytes.map(theme_text) {
+                    Some(Ok(text)) => bring(this, &text, cx),
+                    Some(Err(error)) => this.problem(error.to_string(), cx),
+                    None => cx.notify(),
+                }
+            });
+        }));
+        cx.notify();
+    }
+
+    /// Asks for a theme file, and brings in what's in it.
+    #[cfg(not(target_family = "wasm"))]
+    pub(super) fn choose_theme_file(&mut self, bring: Bring, cx: &mut Context<Self>) {
+        let chosen = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
             files: true,
             directories: false,
             multiple: false,
@@ -360,10 +380,32 @@ pub(super) fn theme_file(path: &std::path::Path) -> Result<String, Error> {
     let unreadable = || Error("That file couldn't be opened. Choose another.".to_owned());
     let size = std::fs::metadata(path).map_err(|_| unreadable())?.len();
     if size > THEME_LIMIT {
-        return Err(Error("Choose a theme file smaller than 1 MB.".to_owned()));
+        return Err(too_big());
     }
-    let bytes = std::fs::read(path).map_err(|_| unreadable())?;
+    theme_text(std::fs::read(path).map_err(|_| unreadable())?)
+}
+
+fn too_big() -> Error {
+    Error("Choose a theme file smaller than 1 MB.".to_owned())
+}
+
+fn theme_text(bytes: Vec<u8>) -> Result<String, Error> {
+    if bytes.len() as u64 > THEME_LIMIT {
+        return Err(too_big());
+    }
     let text = String::from_utf8(bytes)
         .map_err(|_| Error("That file isn't a theme. Choose a ThemeSpace JSON file.".to_owned()))?;
     Ok(text.trim_start_matches('\u{feff}').to_owned())
+}
+
+/// Asks for a file in a web page, where GPUI can't. Nothing when they closed the window.
+#[cfg(target_family = "wasm")]
+pub(super) fn choose(
+    name: &str,
+    endings: &[&str],
+) -> impl Future<Output = Option<Vec<u8>>> + use<> {
+    let window = rfd::AsyncFileDialog::new()
+        .add_filter(name, endings)
+        .pick_file();
+    async move { Some(window.await?.read().await) }
 }

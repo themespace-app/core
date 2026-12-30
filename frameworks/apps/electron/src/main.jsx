@@ -15,7 +15,7 @@ function App() {
       ))}
       <output data-appearance>{useThemeSpace().appearance}</output>
       {page === "Settings" ? (
-        <AppearancePanel online signIn="code" appName="Notebook" openPage={window.desktop.openPage} />
+        <AppearancePanel online appName="Notebook" openPage={window.desktop.openPage} />
       ) : (
         <p>Trains leave at 9:12.</p>
       )}

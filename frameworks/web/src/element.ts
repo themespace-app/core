@@ -9,10 +9,9 @@ const attributes = {
   popup: "popup",
   online: "online",
   server: "server",
-  "sign-in": "signIn",
   "app-name": "appName",
 } as const satisfies Record<string, keyof PanelProps>;
-const texts = new Set<keyof PanelProps>(["server", "signIn", "appName"]);
+const texts = new Set<keyof PanelProps>(["server", "appName"]);
 const names = [...Object.values(attributes), "openPage"] as const;
 
 /** `<themespace-panel online app-name="Notebook">`. `popup="false"` turns a part off. */

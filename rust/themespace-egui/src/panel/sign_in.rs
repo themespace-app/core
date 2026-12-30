@@ -74,7 +74,7 @@ impl AppearancePanel {
     pub(super) fn sign_out(&mut self) {
         self.saved = Saved::default();
         if let (Some(login), Some(file)) = (self.login.take(), self.login_file.clone()) {
-            std::thread::spawn(move || login.sign_out(&file));
+            crate::waiting::aside(move || _ = login.sign_out(&file));
         }
     }
 
@@ -239,12 +239,9 @@ impl AppearancePanel {
     }
 }
 
-/// Open browser, Copy link and Cancel, right to left. Whether they cancelled.
+/// Open browser, Copy link and Cancel, laid out from the right. Whether they cancelled.
 fn buttons(ui: &mut Ui, colors: &Colors, asked: &SignIn) -> bool {
-    let open = look::primary(colors, icon::RIGHT, "Open browser");
-    if ui.add(open).clicked() {
-        ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
-    }
+    let cancel = ui.button("Cancel").clicked();
     // It says so for a moment, without moving anything.
     let id = egui::Id::unique("themespace-copied-sign-in-link");
     let now = ui.input(|i| i.time);
@@ -257,7 +254,11 @@ fn buttons(ui: &mut Ui, colors: &Colors, asked: &SignIn) -> bool {
         ui.data_mut(|d| d.insert_temp(id, now));
         ui.ctx().request_repaint_after_secs(2.0);
     }
-    ui.button("Cancel").clicked()
+    let open = look::primary(colors, icon::RIGHT, "Open browser");
+    if ui.add(open).clicked() {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(asked.page()));
+    }
+    cancel
 }
 
 /// Sets signing in apart from what's around it.
