@@ -49,8 +49,10 @@ jobs:
         include:
           - folder: rust
             flags: --workspace --all-features
+            web: egui
           - folder: rust/themespace-gpui
             flags: --features online,inspect
+            web: gpui
     defaults:
       run:
         working-directory: ${{ matrix.folder }}
@@ -66,3 +68,5 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: cargo test --locked ${{ matrix.flags }}
       - run: cargo clippy --locked --all-targets ${{ matrix.flags }} -- -D warnings
+      # The panel in a web page, as the website shows it.
+      - run: rustup target add wasm32-unknown-unknown && cargo check --locked --target wasm32-unknown-unknown --manifest-path "$GITHUB_WORKSPACE/rust/web/${{ matrix.web }}/Cargo.toml"
