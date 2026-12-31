@@ -38,6 +38,9 @@ try {
   const said = listen(page);
   wrong.push(...(await use(page, { visit: () => page.reload() })));
   picture("app");
+  // On Wayland its colors are then the theme's own. This display is X11, so only that it's asked.
+  const off = await app.evaluate(({ app }) => app.commandLine.getSwitchValue("disable-features"));
+  if (!off.split(",").includes("WaylandWpColorManagerV1")) wrong.push(`Colors aren't shown as written: ${off}`);
   wrong.push(...(await useHub(page, { visit: () => page.reload() })));
   picture("hub");
   if (asked.length) wrong.push(`asked for ${asked} before anyone signed in`);

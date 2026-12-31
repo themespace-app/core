@@ -11,9 +11,16 @@ function isOwn(address, isPackaged) {
   return !isPackaged && ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
 }
 
-function connect({ name, allow } = {}) {
+/** Told what Chromium's colors mean, GNOME for one shows dark ones lighter than other apps' are. */
+function showColorsAsWritten({ commandLine }) {
+  const off = commandLine.getSwitchValue("disable-features");
+  commandLine.appendSwitch("disable-features", [...(off ? [off] : []), "WaylandWpColorManagerV1"].join(","));
+}
+
+function connect({ name, allow, exactColors = true } = {}) {
   if (connected || process.platform !== "linux") return;
   const { app, ipcMain } = require("electron");
+  if (exactColors) showColorsAsWritten(app);
   let native;
   try {
     native = require(`./native/linux-${process.arch}.node`);

@@ -6,6 +6,11 @@ export type ConnectOptions = {
    * those that aren't on the web, and a dev server's while the app isn't packaged.
    */
   allow?: (address: string) => boolean;
+  /**
+   * Whether colors on Wayland are shown as they're written, as other apps do. On unless you
+   * say `false`, which an app that shows HDR may want.
+   */
+  exactColors?: boolean;
 };
 /** Connects the panel to the person's other apps. Call it in the main process, before a window opens. */
 export function connect(options?: ConnectOptions): void;

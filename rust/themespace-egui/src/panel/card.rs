@@ -49,7 +49,7 @@ impl AppearancePanel {
             true => visuals.widgets.active.bg_stroke,
             false => visuals.widgets.noninteractive.bg_stroke,
         };
-        let fill = look::raised(ui, if lit { 0.05 } else { 0.02 });
+        let fill = look::raised(ui, if lit { 0.05 } else { 0.0385 });
         ui.painter()
             .rect(rect, look::corner(ui), fill, edge, StrokeKind::Inside);
         let has: Vec<Appearance> = [Appearance::Light, Appearance::Dark]
@@ -239,7 +239,7 @@ pub(super) fn collection(
         false => visuals.widgets.noninteractive.bg_stroke,
     };
     let lit = card.hovered() || card.has_focus();
-    let fill = look::raised(ui, if lit { 0.05 } else { 0.02 });
+    let fill = look::raised(ui, if lit { 0.05 } else { 0.0385 });
     let painter = ui.painter();
     painter.rect(rect, look::corner(ui), fill, edge, StrokeKind::Inside);
     let middle = rect.center_top() + vec2(0.0, 12.0 + 28.0);

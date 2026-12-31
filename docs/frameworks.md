@@ -36,6 +36,10 @@ is one function that takes a text and gives one back: `globalThis.themespaceHub`
 `@themespace/electron` puts there, or the `ask` command of `tauri-plugin-themespace`. The store
 looks for either when it starts. Without one the panel has no row for the hub.
 
+One theme has to look the same in every app. On Wayland, Chromium says how its colors are meant
+and a desktop such as GNOME converts them, which makes dark ones lighter than in other apps:
+`#1c1e26` is shown as `#22232a`. So `connect` turns that part of Chromium off.
+
 ## What each wrapper offers
 
 | | |

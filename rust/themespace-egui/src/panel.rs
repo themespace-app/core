@@ -670,7 +670,7 @@ fn mode_tile(
     painter.rect(
         rect,
         corner,
-        look::raised(ui, if selected { 0.06 } else { 0.02 }),
+        look::raised(ui, if selected { 0.06 } else { 0.0385 }),
         edge,
         StrokeKind::Inside,
     );

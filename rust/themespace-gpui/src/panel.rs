@@ -505,7 +505,7 @@ impl AppearancePanel {
                 .rounded(cx.theme().radius_lg)
                 .border_2()
                 .border_color(if selected { focus } else { edge })
-                .bg(cx.theme().secondary.opacity(0.4))
+                .bg(cx.theme().secondary.opacity(0.55))
                 .hover(|d| d.bg(cx.theme().secondary))
                 .focus_visible(|d| d.border_color(focus))
                 .cursor_pointer()
@@ -728,7 +728,7 @@ fn card(cx: &App) -> Div {
         .rounded(cx.theme().radius_lg)
         .border_1()
         .border_color(cx.theme().border)
-        .bg(cx.theme().secondary.opacity(0.25))
+        .bg(cx.theme().secondary.opacity(0.35))
 }
 
 /// A small button with only a picture. `label` is what it's called aloud.

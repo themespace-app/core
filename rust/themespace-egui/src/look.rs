@@ -317,7 +317,7 @@ pub(crate) fn wrong(ui: &Ui, field: &Response) {
 /// A quiet outline around things that belong together.
 pub(crate) fn card(ui: &Ui) -> Frame {
     Frame::new()
-        .fill(raised(ui, 0.02))
+        .fill(raised(ui, 0.0245))
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
         .corner_radius(corner(ui))
 }
