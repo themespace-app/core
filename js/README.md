@@ -49,7 +49,7 @@ const catalog = createCatalog([ours, pick("nord", "dracula"), tinted], { main: 4
 ```
 
 `themespace` is ThemeSpace's own themes, `pick` takes some of those by code or ID, and
-`tinted` is the hundreds from Tinted Theming, which load only when someone looks for
+`tinted` is hundreds of free themes, which load only when someone looks for
 more. A file comes from `themespace catalog`, or from "Export your themes" in the panel.
 Without a catalogue, an app offers `themespace` and `tinted`.
 
@@ -158,7 +158,7 @@ to its address to see those. After changing what settings hold, run
 `npm run fixture` and the Rust tests.
 
 Most themes are schemes from
-[Tinted Theming](https://github.com/tinted-theming/schemes), and the panel's
-look follows [T3 Code](https://github.com/pingdotgg/t3code)'s; both are MIT. The
+[Tinted Theming](https://github.com/tinted-theming/schemes) and a dozen other free
+projects, named in `THIRD_PARTY_NOTICES.md`. The panel's look follows [T3 Code](https://github.com/pingdotgg/t3code)'s; both are MIT. The
 icons are [Lucide](https://lucide.dev)'s.
 Include `THIRD_PARTY_NOTICES.md` with your app.

@@ -21,3 +21,10 @@ colour, mostly its text. `scripts/originals.ts` finds them in iTerm2-Color-Schem
 checked by hand against the theme's own project and are listed in that script.
 
 Source: https://github.com/mbadolato/iTerm2-Color-Schemes
+
+## Other free themes
+
+`data/free-themes.json` holds 176 themes from the other projects in `data/collections.json`,
+read from their own files at the commits listed there. All are MIT, with the full texts in
+`data/free-themes-LICENSES`. `scripts/catalog.ts` adds them to `data/catalog.json`, and may
+move text, quiet text and panel colors so they stay readable.

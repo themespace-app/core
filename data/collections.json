@@ -6,5 +6,104 @@
     "license": "MIT",
     "licenseUrl": "https://github.com/tinted-theming/schemes/blob/spec-0.11/LICENSE",
     "copyright": "Copyright (c) 2022 Tinted Theming"
+  },
+  {
+    "name": "daisyUI",
+    "by": "Pouya Saadeghi",
+    "url": "https://github.com/saadeghi/daisyui",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/saadeghi/daisyui/blob/6b542047b900ec4c5a864c8397afc7486883b8be/LICENSE",
+    "copyright": "Copyright (c) 2020 Pouya Saadeghi",
+    "commit": "6b542047b900ec4c5a864c8397afc7486883b8be"
+  },
+  {
+    "name": "Bootswatch",
+    "by": "Thomas Park",
+    "url": "https://github.com/thomaspark/bootswatch",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/thomaspark/bootswatch/blob/6e20e87ce393345731f09324e6f9db995bde190c/LICENSE",
+    "copyright": "Copyright (c) 2013 Thomas Park",
+    "commit": "6e20e87ce393345731f09324e6f9db995bde190c"
+  },
+  {
+    "name": "Rainglow",
+    "by": "Dayle Rees",
+    "url": "https://github.com/rainglow/vscode",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/rainglow/vscode/blob/57cbb8601be38bcba89cd1cb5112f316456924e4/LICENSE",
+    "copyright": "Copyright 2017-18 Dayle Rees",
+    "commit": "57cbb8601be38bcba89cd1cb5112f316456924e4"
+  },
+  {
+    "name": "Base2Tone",
+    "by": "Bram de Haan",
+    "url": "https://github.com/atelierbram/base2tone-vscode-themes",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/atelierbram/base2tone-vscode-themes/blob/28a626eb22d9c72e557e4897b26094e8f291d2bb/LICENSE",
+    "copyright": "Copyright (c) 2018 Bram de Haan\nCopyright (c) 2015 simurai",
+    "commit": "28a626eb22d9c72e557e4897b26094e8f291d2bb"
+  },
+  {
+    "name": "Noctis",
+    "by": "Liviu Schera",
+    "url": "https://github.com/liviuschera/noctis",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/liviuschera/noctis/blob/4a82370b2c064e36726c23e94f27ed3782bd6ecd/LICENSE.md",
+    "copyright": "Copyright (c) 2018 Liviu Schera",
+    "commit": "4a82370b2c064e36726c23e94f27ed3782bd6ecd"
+  },
+  {
+    "name": "Zenbones",
+    "by": "Michael Chris Lopez",
+    "url": "https://github.com/zenbones-theme/zenbones.nvim",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/LICENSE",
+    "copyright": "Copyright (c) 2022 Michael Chris Lopez\nCopyright (c) 2023 Rosé Pine\nCopyright (c) 2019 sainnhe\nCopyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de)\nCopyright (c) 2018-present Enkia\nCopyright (c) 2017 Junegunn Choi\nCopyright (c) 2020 pineapplegiant\nCopyright (c) 2021 Tommaso Laurenzi",
+    "commit": "8304d8df9b823ff11e103afa62f38c39f534abe6"
+  },
+  {
+    "name": "Doom Emacs",
+    "by": "Henrik Lissner and contributors",
+    "url": "https://github.com/doomemacs/themes",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/doomemacs/themes/blob/0177f6cb960f347dc354f83780e8328a2c03f5a5/LICENSE",
+    "copyright": "Copyright (c) 2016-2026 Henrik Lissner.\nCopyright (c) 2014 GitHub Inc.\nCopyright (c) 2019 Jared Jones\nCopyright (c) 2015 Jesse Leite\nCopyright (c) 2020 Francisco Bach\nCopyright (c) 2017 josef\nCopyright (c) 2017 Mark Herpich",
+    "commit": "0177f6cb960f347dc354f83780e8328a2c03f5a5"
+  },
+  {
+    "name": "mini.nvim",
+    "by": "Evgeni Chasnovski",
+    "url": "https://github.com/nvim-mini/mini.nvim",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/echasnovski/mini.nvim/blob/39468cd51bbab2ac36688294393977d0c6e53ff2/LICENSE",
+    "copyright": "Copyright (c) 2021 Evgeni Chasnovski",
+    "commit": "39468cd51bbab2ac36688294393977d0c6e53ff2"
+  },
+  {
+    "name": "Sonokai",
+    "by": "sainnhe",
+    "url": "https://github.com/sainnhe/sonokai",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/sainnhe/sonokai/blob/87b181cdf2041bf996d74eb392307bd1b631cdbf/LICENSE",
+    "copyright": "Copyright (c) 2020 sainnhe",
+    "commit": "87b181cdf2041bf996d74eb392307bd1b631cdbf"
+  },
+  {
+    "name": "Kansō",
+    "by": "Webhooked",
+    "url": "https://github.com/webhooked/kanso.nvim",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/webhooked/kanso.nvim/blob/1afbbb449aa0254823dbe1932e3cbb51886ff9fe/LICENSE",
+    "copyright": "Copyright (c) 2025 Webhooked\nCopyright (c) 2021 Tommaso Laurenzi",
+    "commit": "1afbbb449aa0254823dbe1932e3cbb51886ff9fe"
+  },
+  {
+    "name": "Vitesse",
+    "by": "Anthony Fu",
+    "url": "https://github.com/antfu/vscode-theme-vitesse",
+    "license": "MIT",
+    "licenseUrl": "https://github.com/antfu/vscode-theme-vitesse/blob/2862595c3d5d05fabfd5aeb50bcbb79ea2f8d85f/LICENSE.md",
+    "copyright": "Copyright (c) 2020 Primer\nCopyright (c) 2021 Anthony Fu",
+    "commit": "2862595c3d5d05fabfd5aeb50bcbb79ea2f8d85f"
   }
 ]

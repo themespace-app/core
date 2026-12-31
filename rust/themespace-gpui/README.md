@@ -70,7 +70,7 @@ use themespace_gpui::themespace::Catalog;
 
 Catalog::pick(&["nord", "dracula"]) // some of the ones ThemeSpace ships
     .expect("they're in it")
-    .with(Catalog::tinted()) // hundreds from Tinted Theming
+    .with(Catalog::tinted()) // hundreds of free themes
     .install();
 ```
 
@@ -129,7 +129,7 @@ changed something. A theme someone tries from ThemeSpace's hub shows without a s
 they accept it there. Set `app_name` to what people call your app.
 
 Most themes are from
-[Tinted Theming](https://github.com/tinted-theming/schemes), and the layout
+[Tinted Theming](https://github.com/tinted-theming/schemes) and other free projects, and the layout
 follows [T3 Code](https://github.com/pingdotgg/t3code). Include the `themespace`
 crate's `THIRD_PARTY_NOTICES.md` with your app.
 

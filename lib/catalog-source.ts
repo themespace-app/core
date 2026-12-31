@@ -3,6 +3,7 @@ import {
   mix,
   parseTheme,
   presets,
+  resolve,
   slugify,
   type Appearance,
   type Palette,
@@ -162,4 +163,99 @@ export function catalogFrom(
     );
   }
   return { themes: themes.sort((a, b) => a.id.localeCompare(b.id)), left };
+}
+
+/** A theme from one of the other free collections in data/collections.json. */
+export type FreeTheme = {
+  from: string;
+  name: string;
+  author: string;
+  modes: Partial<Record<Appearance, Record<string, string | string[]>>>;
+};
+
+/** Their own colors. Only text that can't be read, and roles they don't have, are worked out. */
+function freePalette(
+  own: Record<string, string | string[]>,
+  appearance: Appearance,
+): Palette | null {
+  const { ansi = [], ...rest } = own;
+  const { background, surface, accent, muted, ...more } = rest as Record<
+    string,
+    string
+  >;
+  const { foreground: text, success, warning, error, ...overrides } = more;
+  if (contrast(text, background) < 3) return null;
+  const foreground = readable(
+    text,
+    background,
+    appearance === "dark" ? "#ffffff" : "#000000",
+  );
+  const quiet = readable(
+    muted ?? mix(foreground, background, 0.4),
+    background,
+    foreground,
+  );
+  return {
+    background,
+    surface: panel(
+      surface ?? mix(background, foreground, 0.06),
+      background,
+      foreground,
+      quiet,
+    ),
+    accent,
+    foreground,
+    muted: quiet,
+    success,
+    warning,
+    error,
+    overrides: {
+      ...overrides,
+      ...Object.fromEntries(
+        (ansi as string[]).map((color, i) => [`ansi${i}`, color]),
+      ),
+    },
+  };
+}
+
+export function freeThemes(all: FreeTheme[]) {
+  const left: string[] = [];
+  const themes = all.flatMap(({ from, name, author, modes: own }) => {
+    const modes: Theme["modes"] = {};
+    for (const appearance of ["dark", "light"] as const) {
+      const colors = own[appearance];
+      const palette = colors && freePalette(colors, appearance);
+      if (palette) modes[appearance] = palette;
+      else if (colors) left.push(`${name} (${appearance})`);
+    }
+    if (!modes.dark && !modes.light) return [];
+    const theme = parseTheme({
+      schemaVersion: 1,
+      // With the project's name, as "Night" is likely what someone calls their own.
+      id: slugify(name).startsWith(slugify(from).split("-")[0])
+        ? slugify(name)
+        : slugify(`${from} ${name}`),
+      name,
+      description: `${name}, from the ${from} collection.`,
+      author,
+      license: "MIT",
+      defaultAppearance: modes.dark ? "dark" : "light",
+      modes,
+      fonts: {},
+      style: { size: 14, radius: 8, spacing: 4, shadow: 0.2, motion: 150 },
+      targets: [],
+    });
+    // Some have no colors for code. What's worked out for them has to be readable too.
+    for (const [appearance, palette] of Object.entries(theme.modes)) {
+      const colors = resolve(theme, appearance as Appearance);
+      for (const role of Object.keys(colors))
+        if (role.startsWith("syntax") && !palette.overrides[role]) {
+          const { background, foreground } = palette;
+          const color = readable(colors[role], background, foreground);
+          if (color !== colors[role]) palette.overrides[role] = color;
+        }
+    }
+    return theme;
+  });
+  return { themes, left };
 }

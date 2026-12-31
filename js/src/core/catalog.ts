@@ -27,7 +27,7 @@ export type Catalog = {
 
 /** ThemeSpace's own themes and the well-known ones. */
 export const themespace: readonly Theme[] = presets;
-/** Hundreds of schemes from Tinted Theming. They load when someone looks for more. */
+/** Hundreds of free themes, from Tinted Theming and other projects. They load when someone looks for more. */
 export const tinted = Object.freeze({ rest: "tinted" as const });
 const codeOfShipped = new Map(Object.entries(shipped).map(([code, id]) => [id, code]));
 const ours = new Set<unknown>(presets);

@@ -27,6 +27,68 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Other free themes
+
+`data/catalog.json` also has themes from these projects, each under the MIT license below.
+
+- [daisyUI](https://github.com/saadeghi/daisyui)
+  Copyright (c) 2020 Pouya Saadeghi
+- [Bootswatch](https://github.com/thomaspark/bootswatch)
+  Copyright (c) 2013 Thomas Park
+- [Rainglow](https://github.com/rainglow/vscode)
+  Copyright 2017-18 Dayle Rees
+- [Base2Tone](https://github.com/atelierbram/base2tone-vscode-themes)
+  Copyright (c) 2018 Bram de Haan\
+  Copyright (c) 2015 simurai
+- [Noctis](https://github.com/liviuschera/noctis)
+  Copyright (c) 2018 Liviu Schera
+- [Zenbones](https://github.com/zenbones-theme/zenbones.nvim)
+  Copyright (c) 2022 Michael Chris Lopez\
+  Copyright (c) 2023 Rosé Pine\
+  Copyright (c) 2019 sainnhe\
+  Copyright (c) 2016-present Sven Greb <development@svengreb.de> (https://www.svengreb.de)\
+  Copyright (c) 2018-present Enkia\
+  Copyright (c) 2017 Junegunn Choi\
+  Copyright (c) 2020 pineapplegiant\
+  Copyright (c) 2021 Tommaso Laurenzi
+- [Doom Emacs](https://github.com/doomemacs/themes)
+  Copyright (c) 2016-2026 Henrik Lissner.\
+  Copyright (c) 2014 GitHub Inc.\
+  Copyright (c) 2019 Jared Jones\
+  Copyright (c) 2015 Jesse Leite\
+  Copyright (c) 2020 Francisco Bach\
+  Copyright (c) 2017 josef\
+  Copyright (c) 2017 Mark Herpich
+- [mini.nvim](https://github.com/nvim-mini/mini.nvim)
+  Copyright (c) 2021 Evgeni Chasnovski
+- [Sonokai](https://github.com/sainnhe/sonokai)
+  Copyright (c) 2020 sainnhe
+- [Kansō](https://github.com/webhooked/kanso.nvim)
+  Copyright (c) 2025 Webhooked\
+  Copyright (c) 2021 Tommaso Laurenzi
+- [Vitesse](https://github.com/antfu/vscode-theme-vitesse)
+  Copyright (c) 2020 Primer\
+  Copyright (c) 2021 Anthony Fu
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ## T3 Code
 
 The theme pictures in `src/preview.rs`, and the layout of the appearance panels
