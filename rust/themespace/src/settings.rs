@@ -44,6 +44,9 @@ pub struct Settings {
     /// There while this app shares its themes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) seen: Option<Seen>,
+    /// Someone turned the hub off here, so it doesn't turn itself on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) apart: bool,
 }
 
 impl Default for Settings {
@@ -56,6 +59,7 @@ impl Default for Settings {
             added: Vec::new(),
             favorites: Vec::new(),
             seen: None,
+            apart: false,
         }
     }
 }

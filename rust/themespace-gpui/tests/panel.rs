@@ -1605,6 +1605,21 @@ impl Elsewhere {
             settings,
         }
     }
+    /// Puts the app in one group with this one, as the hub does.
+    fn group(&mut self) {
+        let board = self.hub.board().unwrap();
+        let app = |paint: bool| {
+            let mut all = board.apps.iter();
+            let found = all.find(|app| (app.name == "Paint") == paint);
+            found.unwrap().program.clone()
+        };
+        let change = Change::Group {
+            app: app(false),
+            with: app(true),
+        };
+        self.hub.change(&mut self.settings, &change).unwrap();
+    }
+
     fn sync(&mut self) {
         self.hub.sync(&mut self.settings).unwrap();
     }
@@ -1613,6 +1628,9 @@ impl Elsewhere {
             panel.hub = Some(self.folder.clone());
             cx.notify();
         });
+        // An app sets that before the panel first looks.
+        alter(cx, |_| {});
+        cx.run_until_parked();
     }
 }
 
@@ -1646,22 +1664,18 @@ fn alter(cx: &mut TestAppContext, edit: impl FnOnce(&mut Settings)) {
 }
 
 #[gpui_kit::test]
-fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
+fn an_app_shares_its_themes_until_someone_turns_it_off(cx: &mut TestAppContext) {
     let mut other = Elsewhere::new("share");
     other.settings.insert(called("nord", "Theirs"), None);
     other.sync();
     let app = open(Mode::Dark, cx);
     assert!(!app.shows("ThemeSpace Hub", cx), "without a folder");
+    let saves = app.saves.get();
     other.meet(&app, cx);
+    assert_eq!(app.saves.get(), saves + 1, "it asks to save");
     alter(cx, |s| {
         s.insert(called("nord", "Mine"), None);
     });
-    app.click("ThemeSpace Hub", cx);
-    assert!(!app.shows("Group with Paint", cx));
-    cx.update(|cx| assert!(settings(cx).find("theirs").is_none()));
-    let saves = app.saves.get();
-    app.click("Share themes", cx);
-    assert_eq!(app.saves.get(), saves + 1, "it asks to save");
     cx.update(|cx| assert!(settings(cx).find("theirs").is_some()));
     other.sync();
     assert!(other.settings.find("mine").is_some());
@@ -1676,9 +1690,10 @@ fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
     wait(cx);
     cx.update(|cx| assert!(settings(cx).find("mine").is_none()));
 
-    app.click("Share themes", cx);
+    app.click("ThemeSpace Hub", cx);
+    wait(cx);
     cx.update(|cx| {
-        assert!(!settings(cx).is_shared());
+        assert!(!settings(cx).is_shared(), "and it stays off");
         assert!(settings(cx).find("theirs").is_some());
     });
     other.sync();
@@ -1690,8 +1705,6 @@ fn a_change_that_waits_in_the_hub_is_worn_and_not_saved(cx: &mut TestAppContext)
     let mut other = Elsewhere::new("waiting");
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("ThemeSpace Hub", cx);
-    app.click("Share themes", cx);
     let own = cx.update(|cx| cx.theme().background);
     let (before, saves) = (cx.update(|cx| settings(cx).clone()), app.saves.get());
     let board = other.hub.board().unwrap();
@@ -1744,12 +1757,11 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppConte
     other.sync();
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("ThemeSpace Hub", cx);
-    app.click("Share themes", cx);
     cx.update(|cx| assert_ne!(cx.theme().background, background("dracula", Dark)));
-    app.click("Group with Paint", cx);
+    other.group();
+    wait(cx);
     cx.update(|cx| assert_eq!(cx.theme().background, background("dracula", Dark)));
-    assert!(app.shows("Leave group", cx));
+    cx.update(|cx| assert!(settings(cx).is_grouped()));
     other.sync();
     assert!(other.settings.is_grouped());
 
@@ -1785,14 +1797,14 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppConte
     let why =
         "This app and its group changed theme while apart. It kept its own, and left the group.";
     assert!(app.shows(why, cx));
-    app.click("Group with Paint", cx);
+    other.group();
+    wait(cx);
     cx.update(|cx| assert_eq!(settings(cx).theme(Dark).id, "nord"));
-    app.click("Leave group", cx);
+    app.click("ThemeSpace Hub", cx);
     cx.update(|cx| {
         assert!(!settings(cx).is_grouped());
         assert_eq!(settings(cx).theme(Dark).id, "nord");
     });
-    assert!(app.shows("Group with Paint", cx));
 }
 
 #[gpui_kit::test]
@@ -1825,10 +1837,6 @@ fn settle(answer: &str, kept: &str, cx: &mut TestAppContext) {
     other.sync();
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("ThemeSpace Hub", cx);
-    app.click("Share themes", cx);
-    app.click("ThemeSpace Hub", cx);
-    assert!(!app.shows("Share themes", cx));
     let change = |settings: &mut Settings, description: &str| {
         let mut theme = settings.find("rose").unwrap().clone();
         theme.description = description.to_owned();
@@ -1837,7 +1845,6 @@ fn settle(answer: &str, kept: &str, cx: &mut TestAppContext) {
     change(&mut other.settings, "theirs");
     other.sync();
     alter(cx, |s| change(s, "mine"));
-    // It opens by itself to ask.
     app.click(answer, cx);
     other.sync();
     assert_eq!(other.settings.find("rose").unwrap().description, kept);

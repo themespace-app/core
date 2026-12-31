@@ -24,7 +24,7 @@ use gpui_kit::{
 use themespace::online::{self, Found, Login, SignIn};
 use themespace::{
     Added, Appearance, CONTROLS, Collection, Color, Control, Draft, Mode, Settings, Tab, Theme,
-    hub::{Hub, Keep},
+    hub::{Hub, Keep, Link},
     show_code,
 };
 
@@ -84,7 +84,7 @@ pub struct AppearancePanel {
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
     /// The folder this app can share its themes through with others on the computer.
-    /// Nothing is there until someone turns sharing on. `None` never offers it.
+    /// It's on from the start, and people can turn it off. `None` leaves it out.
     pub hub: Option<std::path::PathBuf>,
     sharing: Sharing,
     browser: Option<Browser>,
@@ -382,7 +382,7 @@ impl AppearancePanel {
         let mut next = settings(cx).clone();
         edit(&mut next);
         if next != *settings(cx) {
-            self.sync(next, Hub::sync, cx);
+            self.sync(next, Link::hear, cx);
         }
         cx.notify();
     }

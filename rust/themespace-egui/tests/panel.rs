@@ -401,6 +401,13 @@ fn tells(h: &Harness<'_, App>, part: &str) -> bool {
     h.query_all_by_label_contains(part).next().is_some()
 }
 
+/// Presses the switch, which has the same name as its row.
+fn turn_hub(h: &mut Harness<'_, App>) {
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "ThemeSpace Hub")
+        .click();
+    h.run();
+}
+
 /// A folder to share through, and another app in it.
 struct Elsewhere {
     folder: std::path::PathBuf,
@@ -424,6 +431,21 @@ impl Elsewhere {
         }
     }
 
+    /// Puts the app in one group with this one, as the hub does.
+    fn group(&mut self) {
+        let board = self.hub.board().unwrap();
+        let app = |paint: bool| {
+            let mut all = board.apps.iter();
+            let found = all.find(|app| (app.name == "Paint") == paint);
+            found.unwrap().program.clone()
+        };
+        let change = Change::Group {
+            app: app(false),
+            with: app(true),
+        };
+        self.hub.change(&mut self.settings, &change).unwrap();
+    }
+
     fn sync(&mut self) {
         self.hub.sync(&mut self.settings).unwrap();
     }
@@ -436,7 +458,7 @@ impl Drop for Elsewhere {
 }
 
 #[test]
-fn an_app_shares_its_themes_once_someone_turns_it_on() {
+fn an_app_shares_its_themes_until_someone_turns_it_off() {
     let mut other = Elsewhere::new("share");
     other.settings.insert(named("nord", "Theirs"), None);
     other.sync();
@@ -447,15 +469,11 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     );
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().settings.insert(named("nord", "Mine"), None);
-    h.run();
-    click(&mut h, "ThemeSpace Hub");
-    assert!(h.query_by_label("Group with Paint").is_none());
-    assert!(h.state().settings.find("theirs").is_none());
     let saves = h.state().saves;
-    click(&mut h, "Share themes");
+    h.run();
     assert_eq!(h.state().saves, saves + 1, "it asks to save");
     assert!(h.state().settings.find("theirs").is_some());
-    assert!(says(&h, "Sharing themes with Paint"));
+    assert!(says(&h, "Your themes, also in Paint"));
     other.sync();
     assert!(other.settings.find("mine").is_some());
 
@@ -469,8 +487,9 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     h.run();
     assert!(h.state().settings.find("mine").is_none());
 
-    click(&mut h, "Share themes");
-    assert!(!h.state().settings.is_shared());
+    turn_hub(&mut h);
+    h.run();
+    assert!(!h.state().settings.is_shared(), "and it stays off");
     assert!(h.state().settings.find("theirs").is_some());
     other.sync();
     assert!(other.hub.places().is_empty());
@@ -533,8 +552,6 @@ fn a_change_that_waits_in_the_hub_is_worn_and_not_saved() {
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().floats = true;
     h.run();
-    click(&mut h, "ThemeSpace Hub");
-    click(&mut h, "Share themes");
     let own = fill(&h);
     let (before, saves) = (h.state().settings.clone(), h.state().saves);
     let board = other.hub.board().unwrap();
@@ -588,10 +605,9 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page() {
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().floats = true;
     h.run();
-    click(&mut h, "ThemeSpace Hub");
-    click(&mut h, "Share themes");
     assert_ne!(fill(&h), background(shipped("dracula"), Dark));
-    click(&mut h, "Group with Paint");
+    other.group();
+    h.run();
     assert_eq!(fill(&h), background(shipped("dracula"), Dark));
     assert!(says(&h, "Grouped with Paint"));
     other.sync();
@@ -634,12 +650,12 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page() {
     assert!(!h.state().settings.is_grouped());
     assert_eq!(h.state().settings.theme(Dark).id, "gruvbox");
     assert!(tells(&h, "left the group"));
-    click(&mut h, "Group with Paint");
+    other.group();
+    h.run();
     assert_eq!(h.state().settings.theme(Dark).id, "nord");
-    click(&mut h, "Leave group");
+    turn_hub(&mut h);
     assert!(!h.state().settings.is_grouped());
     assert_eq!(h.state().settings.theme(Dark).id, "nord");
-    assert!(says(&h, "Sharing themes with Paint"));
 }
 
 #[test]
@@ -651,9 +667,6 @@ fn a_theme_changed_in_two_apps_asks_which_to_keep() {
         let mut h = harness(Mode::Dark, 1400.0);
         h.state_mut().panel.hub = Some(other.folder.clone());
         h.run();
-        click(&mut h, "ThemeSpace Hub");
-        click(&mut h, "Share themes");
-        click(&mut h, "ThemeSpace Hub");
         let change = |settings: &mut Settings, description: &str| {
             let mut theme = settings.find("rose").unwrap().clone();
             theme.description = description.to_owned();
@@ -1735,11 +1748,12 @@ fn pictures() {
         other.sync();
         h.state_mut().panel.hub = Some(other.folder.clone());
         h.run();
-        click(&mut h, "ThemeSpace Hub");
-        save(&mut h, &format!("{name}-hub-off"));
-        click(&mut h, "Share themes");
         save(&mut h, &format!("{name}-hub"));
-        click(&mut h, "Group with Paint");
+        turn_hub(&mut h);
+        save(&mut h, &format!("{name}-hub-off"));
+        turn_hub(&mut h);
+        other.group();
+        h.run();
         save(&mut h, &format!("{name}-hub-grouped"));
         for (settings, text) in [
             (&mut other.settings, "theirs"),
@@ -1754,8 +1768,7 @@ fn pictures() {
         save(&mut h, &format!("{name}-hub-clash"));
         click(&mut h, "Use the other app's");
         h.state_mut().settings.remove("rose");
-        click(&mut h, "Share themes");
-        click(&mut h, "ThemeSpace Hub");
+        turn_hub(&mut h);
         h.state_mut().panel.hub = None;
         h.run();
         click(&mut h, "Share Orchid");

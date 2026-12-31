@@ -28,7 +28,10 @@ mod linux {
     };
     use themespace_gpui::{
         AppearancePanel, apply,
-        themespace::{Appearance, Mode, Settings, Theme, hub::Hub},
+        themespace::{
+            Appearance, Mode, Settings, Theme,
+            hub::{Change, Hub},
+        },
     };
 
     struct Page(Entity<AppearancePanel>);
@@ -129,11 +132,24 @@ mod linux {
                 panel.hub = Some(folder);
                 cx.notify();
             });
+            self.cx.update(|cx| {
+                let now = themespace_gpui::settings(cx).clone();
+                apply(now, cx);
+            });
+            self.settle();
+            self.save(&format!("{name}-hub"));
             self.choose("ThemeSpace Hub");
             self.save(&format!("{name}-hub-off"));
-            self.choose("Share themes");
-            self.save(&format!("{name}-hub"));
-            self.choose("Group with Paint");
+            self.choose("ThemeSpace Hub");
+            let apps = paint.board().unwrap().apps;
+            let (paints, others): (Vec<_>, Vec<_>) =
+                apps.into_iter().partition(|app| app.name == "Paint");
+            let change = Change::Group {
+                app: others[0].program.clone(),
+                with: paints[0].program.clone(),
+            };
+            paint.change(&mut theirs, &change).unwrap();
+            self.settle();
             self.save(&format!("{name}-hub-grouped"));
             rose.description = "theirs".to_owned();
             theirs.insert(rose.clone(), None);
@@ -149,7 +165,6 @@ mod linux {
             self.choose("Use the other app's");
             self.choose("Remove Rose");
             self.choose("Remove theme");
-            self.choose("Share themes");
             self.choose("ThemeSpace Hub");
             self.panel.update(&mut self.cx, |panel, cx| {
                 panel.hub = None;

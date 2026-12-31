@@ -80,7 +80,7 @@ pub struct AppearancePanel {
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
     /// The folder this app can share its themes through with others on the computer.
-    /// Nothing is there until someone turns sharing on. `None` never offers it.
+    /// It's on from the start, and people can turn it off. `None` leaves it out.
     pub hub: Option<std::path::PathBuf>,
     sharing: Sharing,
     browser: Option<Browser>,
@@ -367,7 +367,7 @@ impl AppearancePanel {
             self.trying_bar(ui, settings, &colors);
         }
         if *settings != before {
-            self.keep_in_step(settings);
+            self.hear(ui, settings);
         }
         let changed = *settings != before;
         self.wear(ui, settings, changed);
@@ -398,7 +398,7 @@ impl AppearancePanel {
         }
         self.trying_bar(ui, settings, &colors);
         if *settings != before {
-            self.keep_in_step(settings);
+            self.hear(ui, settings);
         }
         let changed = *settings != before;
         self.wear(ui, settings, changed);

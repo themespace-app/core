@@ -5,10 +5,7 @@ use std::{
     time::Duration,
 };
 
-use themespace::{
-    Error,
-    hub::{Pair, Place, Synced},
-};
+use themespace::hub::{Link, Pair};
 
 use super::*;
 
@@ -17,21 +14,17 @@ const LOOK: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct Sharing {
-    hub: Option<Hub>,
-    open: bool,
-    /// The settings as of the last sync, to notice what the app changed itself.
-    synced: Option<Settings>,
+    link: Option<Link>,
     /// What the hub's window has on this app before someone accepts it.
     pub waiting: Option<Pair>,
     /// Dropping it stops the thread that wakes the app.
     awake: Option<Arc<()>>,
 }
 
-/// What someone did in "ThemeSpace Hub".
+/// What someone did in the row.
 enum Did {
-    Share(bool),
-    Join(Place),
-    Leave,
+    Open,
+    Turn(bool),
     Settle(String, Keep),
 }
 
@@ -55,74 +48,74 @@ impl AppearancePanel {
         self.hub.is_some() && self.themes && self.library
     }
 
-    fn hub(&mut self) -> Option<&mut Hub> {
+    fn link(&mut self) -> Option<&mut Link> {
         let folder = self.hub.as_ref()?;
         let name = &self.app_name;
-        let hub = &mut self.sharing.hub;
-        Some(hub.get_or_insert_with(|| Hub::new(folder, name)))
+        let link = &mut self.sharing.link;
+        Some(link.get_or_insert_with(|| {
+            let mut link = Link::new(Hub::new(folder, name));
+            link.starts = self.themes && self.library;
+            link
+        }))
     }
 
-    /// Takes in what other apps changed.
+    /// Shares what changed here, and takes in what other apps changed.
     pub(super) fn hear(&mut self, ui: &Ui, settings: &mut Settings) {
         self.sharing.waiting = None;
+        let Some(link) = self.link() else {
+            return;
+        };
+        let problem = link.hear(settings);
+        // After that, so what's accepted is saved before it stops waiting.
+        let waiting = link.waiting(settings);
+        let hub = link.hub().clone();
+        self.sharing.waiting = waiting;
         if !settings.is_shared() {
             self.sharing.awake = None;
-            return;
-        }
-        let Some(hub) = self.hub() else {
-            return;
-        };
-        let news = hub.has_news();
-        let hub = hub.clone();
-        if self.sharing.awake.is_none() {
+        } else if self.sharing.awake.is_none() {
             self.sharing.awake = Some(watch(hub, ui.ctx().clone()));
         }
-        if news || self.sharing.synced.as_ref() != Some(settings) {
-            self.keep_in_step(settings);
+        if let Some(problem) = problem {
+            self.message = Some(Message::Problem(problem));
         }
-        // After that, so what's accepted is saved before it stops waiting.
-        self.sharing.waiting = self.hub().and_then(|hub| hub.waiting(settings));
-    }
-
-    /// Shares what changed here, and takes in what changed elsewhere.
-    pub(super) fn keep_in_step(&mut self, settings: &mut Settings) {
-        let Some(hub) = self.hub() else {
-            return;
-        };
-        let (before, done) = (hub.clashes().len(), hub.sync(settings));
-        let more = hub.clashes().len() > before;
-        self.sharing.open |= more;
-        self.sharing.synced = Some(settings.clone());
-        self.heard(done);
-    }
-
-    fn heard(&mut self, done: Result<Synced, Error>) {
-        let problem = match done {
-            Ok(Synced { left_group: false }) => return,
-            Ok(Synced { left_group: true }) => "This app and its group changed theme while apart. \
-                It kept its own, and left the group."
-                .to_owned(),
-            Err(error) => error.to_string(),
-        };
-        self.message = Some(Message::Problem(problem));
     }
 
     pub(super) fn hub_card(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
-        let (shared, grouped) = (settings.is_shared(), settings.is_grouped());
-        let Some(hub) = self.hub() else {
+        let Some(status) = self.link().map(|link| link.status(settings)) else {
             return;
         };
-        let (places, clashes) = match shared {
-            true => (hub.places().to_vec(), hub.clashes().to_vec()),
-            false => Default::default(),
-        };
-        let hint = match &self.sharing.waiting {
-            Some(pair) => pair.waits(),
-            None => themespace::hub::summary(settings, &places, &clashes),
-        };
         let mut did = None;
-        fold(ui, "ThemeSpace Hub", &hint, &mut self.sharing.open, |ui| {
-            for clash in clashes {
+        look::card(ui).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let size = vec2(ui.available_width(), 58.0);
+            let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+            let inside = rect.shrink2(vec2(16.0, 10.0));
+            ui.scope_builder(UiBuilder::new().max_rect(inside), |ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 12.0;
+                    let mut on = status.on;
+                    if look::bare_switch(ui, colors, &mut on, "ThemeSpace Hub").changed() {
+                        did = Some(Did::Turn(on));
+                    }
+                    let label = if status.has_hub {
+                        "Open hub"
+                    } else {
+                        "Get hub"
+                    };
+                    if ui.button(label).clicked() {
+                        did = Some(Did::Open);
+                    }
+                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        ui.add(egui::Label::new(look::strong("ThemeSpace Hub")).truncate());
+                        let size = TextStyle::Body.resolve(ui.style()).size * 0.88;
+                        let text = RichText::new(&status.text).weak().size(size);
+                        ui.add(egui::Label::new(text).truncate());
+                    });
+                });
+            });
+            ui.advance_cursor_after_rect(rect);
+            for clash in status.clashes {
                 let hint = "Changed here and in another app. Only one is kept.";
                 row(ui, &clash.name, hint, |ui| {
                     if ui.button("Keep this app's").clicked() {
@@ -133,48 +126,21 @@ impl AppearancePanel {
                     }
                 });
             }
-            let mut on = shared;
-            let hint = "Use the ones you make or add in all your apps on this computer";
-            row(ui, "Share themes", hint, |ui| {
-                if look::bare_switch(ui, colors, &mut on, "Share themes").changed() {
-                    did = Some(Did::Share(on));
-                }
-            });
-            if !shared {
-                return;
-            }
-            for place in places {
-                row(ui, &place.name, &place.about(grouped), |ui| {
-                    let (text, name) = match (place.joined, place.is_group()) {
-                        (true, _) => ("Leave group", "Leave group".to_owned()),
-                        _ if grouped => return,
-                        (_, true) => ("Join", format!("Join {}", place.name)),
-                        (_, false) => ("Group", format!("Group with {}", place.name)),
-                    };
-                    let button = ui.button(text);
-                    button.widget_info(|| WidgetInfo::labeled(Kind::Button, true, &name));
-                    if button.clicked() {
-                        did = Some(match place.joined {
-                            true => Did::Leave,
-                            false => Did::Join(place.clone()),
-                        });
-                    }
-                });
-            }
         });
-        let Some(hub) = self.hub() else {
+        let (Some(did), Some(link)) = (did, self.link()) else {
             return;
         };
-        let done = match did {
-            None => return,
-            Some(Did::Share(true)) => hub.share(settings),
-            Some(Did::Share(false)) => hub.stop(settings).map(|()| Synced::default()),
-            Some(Did::Join(place)) => hub.join(settings, &place),
-            Some(Did::Leave) => hub.leave(settings),
-            Some(Did::Settle(id, keep)) => hub.settle(settings, &id, keep),
+        let problem = match did {
+            Did::Turn(on) => link.turn(settings, on),
+            Did::Settle(id, keep) => link.settle(settings, &id, keep),
+            Did::Open => {
+                if !link.hub().open_window() {
+                    let page = themespace::hub::PAGE;
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(page));
+                }
+                return;
+            }
         };
-        self.sharing.synced = Some(settings.clone());
-        self.message = None;
-        self.heard(done);
+        self.message = problem.map(Message::Problem);
     }
 }

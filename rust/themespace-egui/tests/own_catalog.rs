@@ -20,6 +20,9 @@ fn an_app_shows_its_own_themes_and_lets_people_add_theirs() {
         .collect();
     Catalog::from(themes).install();
 
+    // Nothing in a test may share themes with this computer's own apps.
+    let mut panel = AppearancePanel::default();
+    panel.hub = None;
     let mut started = false;
     let mut h = Harness::builder()
         .with_size(egui::vec2(860.0, 900.0))
@@ -31,7 +34,7 @@ fn an_app_shows_its_own_themes_and_lets_people_add_theirs() {
                 }
                 egui::CentralPanel::default().show(ui, |ui| panel.show(ui, settings));
             },
-            Default::default(),
+            (panel, Settings::default()),
         );
     #[cfg(feature = "online")]
     {
