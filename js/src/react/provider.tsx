@@ -24,8 +24,8 @@ export const useBeforePaint = typeof window === "undefined" ? useEffect : useLay
 export type Message = {
   text: string;
   problem?: boolean;
-  /** A code that opened nothing, which its owner may be able to open. */
-  locked?: string;
+  /** What was entered, when a code in it opened nothing that its owner may be able to open. */
+  locked?: string[];
 };
 /** A theme that's being made. */
 export type Editing = {

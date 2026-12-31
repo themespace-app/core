@@ -62,6 +62,30 @@ impl Bring {
         Self(each.flat_map(|(part, read)| items(part, read)).collect())
     }
 
+    /// Everything someone entered, each part as [`typed`](Self::typed) reads it.
+    pub fn entered(entries: &[String], online: bool) -> Self {
+        let is_json = |entry: &&String| entry.trim_start().starts_with(['{', '[']);
+        let many = entries.iter().filter(is_json).count() > 1;
+        let mut count = 0;
+        let mut all = Vec::new();
+        for entry in entries {
+            let mut items = Self::typed(entry, online).0;
+            if is_json(&entry) {
+                count += 1;
+                for item in &mut items {
+                    if let Item::Problem { name, .. } = item {
+                        *name = match many {
+                            true => format!("JSON {count}"),
+                            false => "JSON".to_owned(),
+                        };
+                    }
+                }
+            }
+            all.append(&mut items);
+        }
+        Self(all)
+    }
+
     /// Theme files, each with its name and its text or why that couldn't be read.
     pub fn files(files: Vec<(String, Result<String, Error>)>) -> Self {
         let read = files.into_iter().flat_map(|(name, text)| {

@@ -78,7 +78,9 @@ try {
     const go = async (name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
     const box = (locator) => locator.boundingBox();
     const near = (a, b, why) => assert.ok(Math.abs(a - b) <= 1, `${why}: ${a}, not ${b}`);
-    const themeCode = page.getByLabel("Theme codes or links");
+    // Each way to import has a page of its own.
+    const way = (name) => page.getByRole("group", { name: "How to import" }).getByRole("button", { name }).click();
+    const themeCode = page.getByLabel("Theme codes or links", { exact: true });
     const wait = (ms = 350) => page.waitForTimeout(ms);
     /** Nothing in a scrolling or clipped box is cut off by the window. */
     const inWindow = async (locator, why) => {
@@ -341,11 +343,13 @@ try {
     await button("Import").click();
     assert.equal(await themeCode.count(), 0, "a code needs ThemeSpace");
     for (const wrong of ["hello", "kqmx-htzr", "https://themespace.app/themes/SHJLK"]) {
+      await way("JSON");
       await page.getByLabel("Theme JSON").fill(wrong);
       await button("Import").click();
       await says("That isn't a theme's JSON.");
     }
     await shot("import-wrong");
+    await way("JSON");
     await page.getByLabel("Theme JSON").fill(JSON.stringify({ ...presets[9], id: "pasted", name: "Pasted" }));
     await shot("import-json");
     await button("Import").click();
@@ -370,6 +374,7 @@ try {
     const paste = async () => {
       await button("Add theme").click();
       await button("Import").click();
+      await way("JSON");
       await page.getByLabel("Theme JSON").fill(JSON.stringify({ ...presets[9], id: "pasted", name: "Pasted" }));
       await button("Import").click();
     };
@@ -414,6 +419,7 @@ try {
     await item("Import themes").click();
     await page.getByRole("dialog", { name: "Import themes" }).waitFor();
     const choose = async (files) => {
+      await way("Files");
       const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("Choose files").click()]);
       await chooser.setFiles(files);
     };
@@ -476,13 +482,44 @@ try {
     await page.evaluate(() => navigator.clipboard.writeText("kqmx-htzr\nkqmx-htzs\nbcdf-ghjk\n"));
     await themeCode.fill("");
     await themeCode.press("ControlOrMeta+v");
-    assert.equal(await themeCode.inputValue(), "kqmx-htzr kqmx-htzs bcdf-ghjk");
+    assert.equal(await themeCode.inputValue(), "KQMX-HTZR KQMX-HTZS BCDF-GHJK");
     await themeCode.press("Enter");
     await page.getByRole("checkbox", { name: "All 2 themes" }).waitFor();
     await says("No shared theme has the code BCDF-GHJK.");
     await page.getByText("If it's one of your private themes, sign in to add it.").waitFor();
     await shot("import-several-codes");
     await button("Choose another").click();
+    // Or a field for each, typed without capitals or a dash.
+    await themeCode.fill("");
+    assert.ok(await button("Add another code").isDisabled(), "the first is still empty");
+    await themeCode.pressSequentially("kqmxhtzr");
+    assert.equal(await themeCode.inputValue(), "KQMX-HTZR");
+    await themeCode.press("Home");
+    await page.keyboard.press("Delete");
+    await page.keyboard.type("k");
+    assert.equal(await themeCode.inputValue(), "KQMX-HTZR", "the caret stays where they type");
+    await button("Add another code").click();
+    await page.keyboard.type("kqmxhtzs");
+    assert.equal(await page.getByLabel("Theme codes or links 2").inputValue(), "KQMX-HTZS");
+    await button("Add another code").click();
+    await button("Remove code 3").click();
+    await shot("import-codes");
+    await button("Import").click();
+    await page.getByRole("checkbox", { name: "All 2 themes" }).waitFor();
+    await button("Choose another").click();
+    await way("Files");
+    assert.equal(await button("Import").count(), 0, "files come in as they're chosen");
+    await shot("import-files");
+    await way("JSON");
+    await page.getByLabel("Theme JSON", { exact: true }).fill(JSON.stringify(called("Alder")));
+    await button("Add another JSON").click();
+    await page.keyboard.insertText(JSON.stringify(called("Birch")));
+    await shot("import-json");
+    await button("Import").click();
+    await page.getByRole("checkbox", { name: "All 2 themes" }).waitFor();
+    await button("Choose another").click();
+    await button("Back").click();
+    await button("Import").click();
     // A private one opens once its owner has signed in.
     await themeCode.fill("bcdf-ghjk");
     await button("Import").click();

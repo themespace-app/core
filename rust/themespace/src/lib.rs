@@ -33,7 +33,7 @@ pub use controls::{CONTROLS, Control, StyleChanges};
 pub use draft::{Draft, GROUPS, Group, ROLES, Role, Shade};
 pub use image::IMAGE_SIDE;
 pub use inspect::Use;
-pub use library::{Tab, read_code, show_code};
+pub use library::{Tab, read_code, show_code, write_code};
 pub use link::{Pasted, theme_link, upload_link};
 pub use parse::slugify;
 pub use settings::{Added, Mode, Settings};

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Appearance, Theme } from "../../../lib/theme";
+import { writeCode } from "../core/bring";
 import { explore, savedThemes, type Found as Published } from "../core/online";
 import { circle } from "../core/preview";
 import { collections, community, type Collection } from "../core/collections";
@@ -441,21 +442,27 @@ function Nothing({
 
 const example = `{\n  "schemaVersion": 1,\n  "name": "Rosewood",\n  "modes": { … }\n}`;
 
+/** The ways to bring in a theme. Offline there's nowhere to look a code up. */
+const ways = [
+  ["codes", "Codes"],
+  ["files", "Files"],
+  ["json", "JSON"],
+] as const;
+
 /** Bringing in themes with files or pasted JSON, and online with codes or links. */
 function Importing({ account, message, online, onMove, onClose }: Shared) {
   const { say, message: said } = useSession(),
     { catalog } = useStore();
-  const [code, setCode] = useState(""),
-    [json, setJson] = useState("");
+  const [way, setWay] = useState<(typeof ways)[number][0]>(online ? "codes" : "files"),
+    [codes, setCodes] = useState([""]),
+    [jsons, setJsons] = useState([""]);
   const { found } = account;
   const waiting = account.busy || !!account.signingIn,
-    entered = code.trim() || json.trim();
+    entered = (way === "codes" ? codes : way === "json" ? jsons : []).map((text) => text.trim()).filter(Boolean);
   const trying = useRef<HTMLButtonElement>(null);
   useBeforePaint(() => trying.current?.focus(), [found]);
-  const typing = (set: (text: string) => void) => (event: { target: { value: string } }) => {
-    set(event.target.value);
-    say(undefined);
-  };
+  const isWrong = (code: string) =>
+    !!said?.problem && !!code.trim() && (entered.length === 1 || said.text.includes(code.trim()));
   if (found && found.length > 1)
     return <Several key={found.map((f) => f.theme.id).join()} found={found} account={account} message={message} />;
   if (found)
@@ -488,49 +495,79 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
       className="tsp-importing"
       onSubmit={(event) => {
         event.preventDefault();
-        if (entered && !waiting) void account.bring(entered);
+        if (entered.length && !waiting) void account.bring(entered);
       }}
     >
       <div className="tsp-fields">
+        <div className="tsp-tabs">
+          <div role="group" aria-label="How to import">
+            {ways
+              .filter(([key]) => online || key !== "codes")
+              .map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={way === key}
+                  onClick={() => {
+                    setWay(key);
+                    say(undefined);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+          </div>
+        </div>
         {message}
-        {online && (
-          <>
-            <label className="tsp-field">
-              Theme codes or links
-              <input
-                className="tsp-input"
-                aria-invalid={!!said?.problem && !!code.trim()}
-                value={code}
-                readOnly={waiting}
-                placeholder="KQMX-HTZR"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={typing(setCode)}
-                onPaste={(event) => {
-                  // A field with one line would join the lines of a list.
-                  const lines = event.clipboardData.getData("text").trim().split(/\s*\n\s*/);
-                  if (lines.length < 2) return;
-                  event.preventDefault();
-                  const { value, selectionStart: from, selectionEnd: to } = event.currentTarget;
-                  setCode(value.slice(0, from!) + lines.join(" ") + value.slice(to!));
-                  say(undefined);
-                }}
-              />
-            </label>
-            {account.busy ? (
-              <Waiting>Looking it up…</Waiting>
-            ) : (
-              !account.signingIn && (
-                <p className="tsp-quiet">
-                  From a theme's page on ThemeSpace, or someone who shared theirs. Put a space
-                  between several.
-                </p>
-              )
-            )}
-            <SignInStep account={account} />
-            <p className="tsp-or">OR USE A FILE OR JSON</p>
-          </>
-        )}
+        <SignInStep account={account} />
+        <div className="tsp-way">
+          {way === "codes" && (
+            <Entries
+              title="Theme codes or links"
+              one="code"
+              all={codes}
+              onChange={setCodes}
+              disabled={waiting}
+              hint={
+                account.busy ? (
+                  <Waiting>Looking it up…</Waiting>
+                ) : (
+                  !account.signingIn && (
+                    <p className="tsp-quiet">
+                      From a theme's page on ThemeSpace, or someone who shared theirs.
+                    </p>
+                  )
+                )
+              }
+              field={(code, set, rest) => (
+                <input
+                  {...rest}
+                  aria-invalid={isWrong(code)}
+                  value={code}
+                  placeholder="KQMX-HTZR"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  onChange={({ currentTarget: input }) => {
+                    const [text, caret] = writeCode(input.value, input.selectionStart ?? undefined);
+                    if (text !== input.value) {
+                      input.value = text;
+                      input.setSelectionRange(caret, caret);
+                    }
+                    set(text);
+                  }}
+                  onPaste={(event) => {
+                    // A field with one line would join the lines of a list.
+                    const lines = event.clipboardData.getData("text").trim().split(/\s*\n\s*/);
+                    if (lines.length < 2) return;
+                    event.preventDefault();
+                    const { value, selectionStart: from, selectionEnd: to } = event.currentTarget;
+                    set(writeCode(value.slice(0, from!) + lines.join(" ") + value.slice(to!))[0]);
+                  }}
+                />
+              )}
+            />
+          )}
+          {way === "files" && (
         <DropBox
           title="Theme files"
           hint="Drop ThemeSpace .json files, or choose them"
@@ -545,18 +582,26 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
           many
           onFiles={(chosen) => void account.bringFiles(chosen)}
         />
-        <label className="tsp-field">
-          Theme JSON
-          <textarea
-            className="tsp-input"
-            rows={7}
-            value={json}
-            readOnly={waiting}
-            placeholder={example}
-            spellCheck={false}
-            onChange={typing(setJson)}
-          />
-        </label>
+          )}
+          {way === "json" && (
+        <Entries
+          title="Theme JSON"
+          one="JSON"
+          all={jsons}
+          onChange={setJsons}
+          disabled={waiting}
+          field={(json, set, rest) => (
+            <textarea
+              {...rest}
+              rows={7}
+              value={json}
+              placeholder={example}
+              onChange={(event) => set(event.currentTarget.value)}
+            />
+          )}
+        />
+          )}
+        </div>
       </div>
       <div className="tsp-row tsp-end">
         {!account.signingIn && (
@@ -572,15 +617,101 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
             Cancel
           </button>
         )}
+        {/* A file comes in as soon as it's chosen. */}
+        {way !== "files" && (
         <button
-          className={`tsp-button${entered && !waiting ? " tsp-primary" : ""}`}
-          disabled={!entered || waiting}
+          className={`tsp-button${entered.length && !waiting ? " tsp-primary" : ""}`}
+          disabled={!entered.length || waiting}
         >
           <Add />
           Import
         </button>
+        )}
       </div>
     </form>
+  );
+}
+
+type FieldProps = {
+  className: string;
+  readOnly: boolean;
+  spellCheck: false;
+  "aria-label"?: string;
+};
+
+/** Fields for one kind of thing to import, and a button for one more. */
+function Entries({
+  title,
+  one,
+  all,
+  onChange,
+  disabled,
+  hint,
+  field,
+}: {
+  title: string;
+  /** What one of them is called. */
+  one: string;
+  all: string[];
+  onChange: (all: string[]) => void;
+  disabled: boolean;
+  hint?: ReactNode;
+  field: (text: string, set: (text: string) => void, rest: FieldProps) => ReactNode;
+}) {
+  const { say } = useSession();
+  const last = useRef<HTMLDivElement>(null),
+    count = useRef(all.length);
+  useBeforePaint(() => {
+    // One that was just added is there to type in.
+    if (all.length > count.current) {
+      last.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+      // And the button for the next.
+      last.current?.nextElementSibling?.scrollIntoView({ block: "nearest" });
+    }
+    count.current = all.length;
+  }, [all.length]);
+  const change = (next: string[]) => {
+    onChange(next);
+    say(undefined);
+  };
+  const show = (i: number, name?: string) =>
+    field(all[i], (text) => change(all.map((old, at) => (at === i ? text : old))), {
+      className: "tsp-input",
+      readOnly: disabled,
+      spellCheck: false,
+      "aria-label": name,
+    });
+  return (
+    <div className="tsp-entries">
+      <label className="tsp-field">
+        {title}
+        {show(0)}
+      </label>
+      {all.slice(1).map((_, i) => (
+        <div key={i} ref={i === all.length - 2 ? last : undefined} className="tsp-entry">
+          {show(i + 1, `${title} ${i + 2}`)}
+          <Tool
+            hint="Remove"
+            label={`Remove ${one} ${i + 2}`}
+            onClick={() => !disabled && change(all.filter((_, at) => at !== i + 1))}
+          >
+            <Close />
+          </Tool>
+        </div>
+      ))}
+      <div className="tsp-row tsp-more">
+        {hint}
+        <button
+          type="button"
+          className="tsp-button"
+          disabled={disabled || !all[all.length - 1].trim()}
+          onClick={() => change([...all, ""])}
+        >
+          <Add />
+          Add another {one}
+        </button>
+      </div>
+    </div>
   );
 }
 

@@ -103,6 +103,13 @@ fn says(h: &Harness<'_, App>, label: &str) -> bool {
 }
 
 fn type_in(h: &mut Harness<'_, App>, label: &str, text: &str) {
+    // Each way to import has a page of its own.
+    for (start, way) in [("Theme codes", "Codes"), ("Theme JSON", "JSON")] {
+        if label.starts_with(start) && !says(h, label) && says(h, way) {
+            press(h, way);
+            h.run_steps(3);
+        }
+    }
     h.get_by_label(label).focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -1298,6 +1305,59 @@ mod online {
         add(&format!("bbbb-bbbc\n{nord}\n"), "All 2 themes");
         press(&mut h, "Choose another");
         h.run_steps(2);
+        // A field for each, typed without capitals or a dash.
+        type_in(&mut h, "Theme codes or links", "");
+        let more = h.get_by_label("Add another code");
+        assert!(more.accesskit_node().is_disabled());
+        let letters = |h: &mut Harness<'_, App>, text: &str| {
+            for letter in text.chars() {
+                h.event(egui::Event::Text(letter.into()));
+                h.run_steps(2);
+            }
+        };
+        h.get_by_label("Theme codes or links").focus();
+        h.run_steps(2);
+        letters(&mut h, "bbbbbbbc");
+        let value = |h: &Harness<'_, App>, label: &str| h.get_by_label(label).value();
+        let shown = Some("BBBB-BBBC".to_owned());
+        assert_eq!(value(&h, "Theme codes or links"), shown);
+        // The caret stays where they type.
+        h.key_press(egui::Key::Home);
+        h.run_steps(2);
+        h.key_press(egui::Key::Delete);
+        h.run_steps(2);
+        letters(&mut h, "b");
+        assert_eq!(value(&h, "Theme codes or links"), shown);
+        press(&mut h, "Add another code");
+        h.run_steps(3);
+        letters(&mut h, &nord.to_lowercase());
+        assert_eq!(value(&h, "Theme codes or links 2"), Some(nord.clone()));
+        press(&mut h, "Add another code");
+        h.run_steps(3);
+        press(&mut h, "Remove code 3");
+        h.run_steps(3);
+        press(&mut h, "Import");
+        wait_for(&mut h, "All 2 themes");
+        press(&mut h, "Choose another");
+        h.run_steps(3);
+        type_in(&mut h, "Theme JSON", &named("nord", "Alder").to_json());
+        press(&mut h, "Add another JSON");
+        h.run_steps(3);
+        h.event(egui::Event::Paste(named("nord", "Birch").to_json()));
+        h.run_steps(3);
+        if let Ok(dir) = std::env::var("SHOTS") {
+            h.render()
+                .unwrap()
+                .save(format!("{dir}/egui-fields.png"))
+                .unwrap();
+        }
+        press(&mut h, "Import");
+        wait_for(&mut h, "All 2 themes");
+        press(&mut h, "Close");
+        h.run_steps(3);
+        press(&mut h, "Add theme");
+        press(&mut h, "Import");
+        h.run_steps(3);
         let mut add = |code: &str, then: &str| {
             type_in(&mut h, "Theme codes or links", code);
             press(&mut h, "Import");
@@ -1314,6 +1374,7 @@ mod online {
             *asked.lock().unwrap(),
             [
                 "/api/codes/BBBBBBBD",
+                "/api/codes/BBBBBBBC",
                 "/api/codes/BBBBBBBC",
                 "/api/codes/BBBBBBBC"
             ]
@@ -1723,6 +1784,12 @@ fn pictures() {
         click(&mut h, "All");
         click(&mut h, "Import");
         save(&mut h, &format!("{name}-import"));
+        if cfg!(feature = "files") {
+            click(&mut h, "Files");
+            save(&mut h, &format!("{name}-import-files"));
+        }
+        click(&mut h, "JSON");
+        save(&mut h, &format!("{name}-import-json"));
         type_in(&mut h, "Theme codes or links", "hello");
         click(&mut h, "Import");
         save(&mut h, &format!("{name}-wrong"));

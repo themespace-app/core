@@ -226,7 +226,28 @@ impl App {
         cx.run_until_parked();
     }
     /// Replaces what a field holds.
+    /// All of what the field with the keyboard holds.
+    #[cfg(feature = "online")]
+    fn copied(&self, cx: &mut TestAppContext) -> String {
+        self.press("secondary-a", cx);
+        self.press("secondary-c", cx);
+        cx.read_from_clipboard().unwrap().text().unwrap()
+    }
+
+    /// A letter at a time, where the keyboard is.
+    #[cfg(feature = "online")]
+    fn type_text(&self, text: &str, cx: &mut TestAppContext) {
+        cx.simulate_input(self.window, text);
+        cx.run_until_parked();
+    }
+
     fn fill(&self, label: &str, text: &str, cx: &mut TestAppContext) {
+        // Each way to import has a page of its own.
+        for (start, way) in [("Theme codes", "Codes"), ("Theme JSON", "JSON")] {
+            if label.starts_with(start) && !self.shows(label, cx) && self.shows(way, cx) {
+                self.click(way, cx);
+            }
+        }
         self.click(label, cx);
         self.press("secondary-a", cx);
         self.press("backspace", cx);
@@ -437,6 +458,7 @@ fn every_theme_made_here_goes_out_and_comes_back_in_one_file(cx: &mut TestAppCon
     app.click("Export or import themes", cx);
     // The same page as from "Add theme", not a file window.
     app.click("Import themes", cx);
+    app.click("Files", cx);
     app.click("Choose files", cx);
     let kept = file.clone();
     cx.simulate_path_prompt_response(move |_| Some(vec![kept]));
@@ -463,6 +485,7 @@ fn a_theme_file_can_be_chosen(cx: &mut TestAppContext) {
     let file = temp_file("theme.json");
     std::fs::write(&file, [0xff, 0xfe, 0x00]).unwrap();
     let choose = |cx: &mut TestAppContext| {
+        app.click("Files", cx);
         app.click("Choose files", cx);
         let kept = file.clone();
         cx.simulate_path_prompt_response(move |_| Some(vec![kept]));
@@ -497,6 +520,7 @@ fn many_files_show_first_to_choose_from(cx: &mut TestAppContext) {
             file
         })
         .collect();
+    app.click("Files", cx);
     app.click("Choose files", cx);
     let chosen = files.clone();
     cx.simulate_path_prompt_response(move |_| Some(chosen));
@@ -1123,6 +1147,7 @@ mod online {
             ("/api/codes/BBBBBBBD", false),
             ("/api/codes/BBBBBBBC", true),
             ("/api/codes/BBBBBBBC", true),
+            ("/api/codes/BBBBBBBC", true),
         ]);
         let app = open(Mode::Dark, cx);
         connect(&app, address, cx);
@@ -1138,6 +1163,43 @@ mod online {
         app.press("enter", cx);
         assert!(app.shows("All 2 themes", cx));
         app.click("Choose another", cx);
+        // A field for each, typed without capitals or a dash.
+        app.fill("Theme codes or links", "", cx);
+        assert!(app.disabled("Add another code", cx));
+        app.type_text("bbbbbbbc", cx);
+        assert_eq!(app.copied(cx), "BBBB-BBBC");
+        // The caret stays where they type.
+        app.press("home", cx);
+        app.press("delete", cx);
+        app.type_text("b", cx);
+        app.type_text("c", cx);
+        assert_eq!(app.copied(cx), "BCBBBBBBC");
+        app.press("home", cx);
+        app.press("right", cx);
+        app.press("delete", cx);
+        assert_eq!(app.copied(cx), "BBBB-BBBC");
+        app.click("Add another code", cx);
+        app.type_text(&nord.to_lowercase(), cx);
+        app.click("Add another code", cx);
+        app.click("Remove code 3", cx);
+        let named = |name: &str| {
+            let mut theme = shipped("nord").clone();
+            theme.id = name.to_lowercase();
+            theme.name = name.to_owned();
+            theme.to_json()
+        };
+        app.click("Import", cx);
+        assert!(app.shows("All 2 themes", cx));
+        app.click("Choose another", cx);
+        app.fill("Theme JSON", &named("Alder"), cx);
+        app.click("Add another JSON", cx);
+        cx.write_to_clipboard(ClipboardItem::new_string(named("Birch")));
+        app.press("secondary-v", cx);
+        app.click("Import", cx);
+        assert!(app.shows("All 2 themes", cx));
+        app.click("Close", cx);
+        app.click("Add theme", cx);
+        app.click("Import", cx);
         app.fill("Theme codes or links", "bbbb-bbbc", cx);
         app.press("enter", cx);
         assert!(app.shows("Try it", cx));

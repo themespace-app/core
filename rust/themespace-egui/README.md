@@ -31,8 +31,8 @@ impl App {
 ```
 
 The panel shows the catalogue's first six themes and the ones someone added or is
-using. "Add theme" opens the rest, and "Import" there takes themes' codes or links,
-files or pasted JSON. The app wears one from JSON at once, a code or link shows the
+using. "Add theme" opens the rest, and "Import" there has a tab each for
+codes or links, files, and pasted JSON, and takes several of each. The app wears one from JSON at once, a code or link shows the
 theme first, and several show as a list to tick. Nothing is saved until someone presses
 **Keep** or **Add**. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.

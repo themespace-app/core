@@ -14,11 +14,10 @@ impl AppearancePanel {
             self.login_read = None;
             self.saved = Saved::default();
         }
-        for input in [&self.search, &self.code] {
-            input.update(cx, |input, cx| input.set_value("", window, cx));
-        }
-        self.json
+        self.search
             .update(cx, |input, cx| input.set_value("", window, cx));
+        self.codes = vec![import::code_field(window, cx)];
+        self.jsons = vec![import::json_field(window, cx)];
         self.message = None;
         self.browser = Some(Browser {
             shown: PAGE,

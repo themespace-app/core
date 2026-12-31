@@ -2,7 +2,7 @@ use themespace::{
     Added,
     Appearance::{Dark, Light},
     Bring, CONTROLS, Catalog, Collection, Color, Mode, Pasted, ROLES, Settings, Tab, Theme,
-    preview, read_code, show_code, theme_link, upload_link,
+    preview, read_code, show_code, theme_link, upload_link, write_code,
 };
 
 fn nord() -> Theme {
@@ -567,6 +567,70 @@ fn many_themes_can_be_brought_in_at_once() {
         Some("That isn't a theme's JSON.")
     );
     assert!(Bring::typed("kqmx-htzr", true).asks());
+}
+
+#[test]
+fn a_code_is_written_in_capitals_with_its_dash() {
+    // As it's typed, a letter at a time.
+    let type_in = |keys: &str| {
+        let mut text = String::new();
+        for key in keys.chars() {
+            text.push(key);
+            text = write_code(&text, text.len()).0;
+        }
+        text
+    };
+    for (typed, shown) in [
+        ("kqmx", "KQMX"),
+        ("shjlk", "SHJLK"),
+        ("kqmxht", "KQMX-HT"),
+        ("kqmxhtzr", "KQMX-HTZR"),
+        ("kqmx-htzr", "KQMX-HTZR"),
+        ("kqmxhtzr shjlk, bcdfghjk", "KQMX-HTZR SHJLK, BCDF-GHJK"),
+        (
+            "https://themespace.app/themes/SHJLK",
+            "https://themespace.app/themes/SHJLK",
+        ),
+        (
+            "themespace.app/themes/kqmx-htzr",
+            "themespace.app/themes/kqmx-htzr",
+        ),
+    ] {
+        assert_eq!(type_in(typed), shown);
+    }
+    let link = "https://my-site.com/#share=aB-c";
+    assert_eq!(write_code(link, 3), (link.to_owned(), 3));
+    assert_eq!(write_code("{\"a\": 1}", 2), ("{\"a\": 1}".to_owned(), 2));
+    // The dash can be taken out again, and the caret stays by its letter.
+    assert_eq!(write_code("KQMX-", 5), ("KQMX-".to_owned(), 5));
+    assert_eq!(write_code("KQbMXHT", 3), ("KQBM-XHT".to_owned(), 3));
+    assert_eq!(write_code("KQMXbHT", 5), ("KQMX-BHT".to_owned(), 6));
+}
+
+#[test]
+fn many_entries_can_be_brought_in_at_once() {
+    let nord = Settings::default().code("nord").unwrap().to_owned();
+    let entries = |all: &[&str]| all.iter().map(|&e| e.to_owned()).collect::<Vec<_>>();
+    let mut theme = nord_named("A");
+    let first = theme.to_json();
+    theme.name = "B".to_owned();
+    let second = theme.to_json();
+    let brought = Bring::entered(&entries(&[&nord, &first, "{", &second]), true).done();
+    let names: Vec<_> = brought.themes.iter().map(|a| &a.theme.name[..]).collect();
+    assert_eq!(names, ["Nord", "A", "B"]);
+    let broken = "JSON 2: That JSON is incomplete or has a mistake in it.";
+    assert_eq!(brought.problem.as_deref(), Some(broken));
+    let one = Bring::entered(&entries(&[&nord, "{"]), true).done();
+    assert_eq!(
+        one.problem.as_deref(),
+        Some("That JSON is incomplete or has a mistake in it.")
+    );
+}
+
+fn nord_named(name: &str) -> Theme {
+    let mut theme = nord();
+    theme.name = name.to_owned();
+    theme
 }
 
 #[test]

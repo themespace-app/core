@@ -10,7 +10,7 @@ use super::*;
 
 impl AppearancePanel {
     /// Opens what only ThemeSpace can. `entered` is to open again after signing in.
-    pub(super) fn look_up(&mut self, bring: Bring, entered: String, cx: &mut Context<Self>) {
+    pub(super) fn look_up(&mut self, bring: Bring, entered: Vec<String>, cx: &mut Context<Self>) {
         let (server, login) = (self.server.clone(), self.login.clone());
         let answer = cx
             .background_executor()
@@ -94,7 +94,7 @@ impl AppearancePanel {
 
     /// Asks for a code to approve, opens the browser at it, and once it's approved
     /// opens `entered`, which held a private theme's code.
-    pub(super) fn start_sign_in(&mut self, entered: Option<String>, cx: &mut Context<Self>) {
+    pub(super) fn start_sign_in(&mut self, entered: Option<Vec<String>>, cx: &mut Context<Self>) {
         let Some(file) = self.login_file.clone() else {
             return;
         };
@@ -253,7 +253,12 @@ impl AppearancePanel {
     }
 
     /// `entered` is what to open afterwards.
-    fn offer(&self, why: &'static str, entered: Option<String>, cx: &mut Context<Self>) -> Div {
+    fn offer(
+        &self,
+        why: &'static str,
+        entered: Option<Vec<String>>,
+        cx: &mut Context<Self>,
+    ) -> Div {
         step_box(cx).child(
             h_flex()
                 .gap_3()

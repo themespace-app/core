@@ -774,19 +774,33 @@
 .tsp-field > .tsp-input {
   font-weight: 400;
 }
-.tsp-or {
+.tsp-entries {
+  display: grid;
+  gap: 8px;
+}
+.tsp-entry {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--ts-muted);
-  font-size: 0.8em;
+  gap: 4px;
 }
-.tsp-or::before,
-.tsp-or::after {
+.tsp-entry > .tsp-input {
   flex: 1;
-  height: 1px;
-  background: var(--ts-border);
-  content: "";
+  min-width: 0;
+}
+.tsp-more > .tsp-button {
+  margin-inline-start: auto;
+}
+/* As tall whichever way is chosen, so the window stays where it is. */
+.tsp-way {
+  display: grid;
+  align-content: start;
+  min-height: 218px;
+}
+.tsp-way > .tsp-drop {
+  flex-direction: column;
+  justify-content: center;
+  min-height: 218px;
+  text-align: center;
 }
 .tsp-drop {
   display: flex;

@@ -348,6 +348,21 @@ mod linux {
             picture.fill("Theme codes or links", "hello");
             picture.choose("Import");
             picture.save(&format!("{name}-import-wrong"));
+            picture.choose("Close");
+            picture.choose("Add theme");
+            picture.choose("Import");
+            picture.fill("Theme codes or links", "kqmxhtzr");
+            picture.choose("Add another code");
+            picture.fill("Theme codes or links 2", "shjlk");
+            picture.save(&format!("{name}-import-codes"));
+            picture.choose("Files");
+            picture.save(&format!("{name}-import-files"));
+            picture.choose("JSON");
+            let json = themespace_gpui::themespace::Theme::all()[0].to_json();
+            picture.fill("Theme JSON", &json);
+            picture.choose("Add another JSON");
+            picture.fill("Theme JSON 2", &json);
+            picture.save(&format!("{name}-import-json"));
             // Opening it again empties the field.
             picture.choose("Close");
             picture.choose("Add theme");

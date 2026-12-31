@@ -8,20 +8,79 @@ use gpui_kit::{
         input::{Input, Textarea},
     },
 };
-use themespace::{Bring, Brought, Error};
+use themespace::{Bring, Brought, Error, write_code};
 
 use super::*;
 
 pub(super) const EXAMPLE: &str =
     "{\n  \"schemaVersion\": 1,\n  \"name\": \"Rosewood\",\n  \"modes\": { … }\n}";
 
+/// The ways to bring in a theme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Way {
+    Codes,
+    Files,
+    Json,
+}
+
+/// As tall whichever way is chosen, so the window stays where it is.
+const WAY_HEIGHT: f32 = 224.;
+
+/// A field, and what happens as someone types in it.
+pub(super) type Entry<T> = (Entity<T>, Subscription);
+
+pub(super) fn code_field(
+    window: &mut Window,
+    cx: &mut Context<AppearancePanel>,
+) -> Entry<InputState> {
+    let field = cx.new(|cx| InputState::new(window, cx).placeholder("KQMX-HTZR"));
+    let typed = cx.subscribe_in(
+        &field,
+        window,
+        |this, field, event, window, cx| match event {
+            InputEvent::Change => {
+                field.update(cx, |field, cx| {
+                    let text = field.value();
+                    let mut at = field.cursor_position();
+                    let (written, caret) = write_code(&text, at.character as usize);
+                    if written != text.as_ref() {
+                        field.set_value(written, window, cx);
+                        at.character = caret as u32;
+                        field.set_cursor_position(at, window, cx);
+                    }
+                });
+                this.message = None;
+                cx.notify();
+            }
+            InputEvent::PressEnter { .. } => this.import_entered(cx),
+            _ => {}
+        },
+    );
+    (field, typed)
+}
+
+pub(super) fn json_field(
+    window: &mut Window,
+    cx: &mut Context<AppearancePanel>,
+) -> Entry<TextareaState> {
+    let field = cx.new(|cx| TextareaState::new(window, cx).rows(7).placeholder(EXAMPLE));
+    let typed = cx.subscribe(&field, |this, _, event, cx| {
+        if matches!(event, InputEvent::Change) {
+            this.message = None;
+            cx.notify();
+        }
+    });
+    (field, typed)
+}
+
 const THEME_LIMIT: u64 = 1024 * 1024;
 
 impl AppearancePanel {
     pub(super) fn import(&mut self, _: &mut Window, cx: &mut Context<Self>) -> Div {
         let waiting = self.is_looking_up() || self.is_signing_in();
-        let entry = self.entered(cx);
-        let ready = !waiting && !entry.is_empty();
+        let way = self.way();
+        let entered = self.entered(cx);
+        let ready = !waiting && !entered.is_empty();
         let status = if self.is_looking_up() {
             Some(
                 h_flex()
@@ -32,17 +91,50 @@ impl AppearancePanel {
             )
         } else if !self.is_signing_in() {
             Some(quiet(
-                "From a theme's page on ThemeSpace, or someone who shared theirs. Put a space \
-                    between several.",
+                "From a theme's page on ThemeSpace, or someone who shared theirs.",
                 cx,
             ))
         } else {
             None
         };
-        let wrong = !self.code.read(cx).value().trim().is_empty()
-            && !matches!(self.message, None | Some(Message::Done(_)));
-        // Offline there's nowhere to look one up.
-        let code = self.is_online().then(|| {
+        let problem = match &self.message {
+            None | Some(Message::Done(_)) => None,
+            Some(Message::Problem(text)) => Some(text.clone()),
+            #[cfg(feature = "online")]
+            Some(Message::Locked(text, _)) => Some(text.clone()),
+        };
+        let is_wrong = |code: &str| {
+            let one = entered.len() == 1;
+            !code.is_empty() && problem.as_ref().is_some_and(|p| one || p.contains(code))
+        };
+        let code = (way == Way::Codes).then(|| {
+            let fields = self.codes.iter().enumerate().map(|(i, (field, _))| {
+                let wrong = is_wrong(field.read(cx).value().trim());
+                let input = Input::new(field)
+                    .aria_label(named("Theme codes or links", i))
+                    .when(wrong, |input| input.border_color(cx.theme().danger))
+                    .disabled(waiting);
+                let remove = cx.listener(move |this, _, _, cx| {
+                    drop(this.codes.remove(i));
+                    this.message = None;
+                    cx.notify();
+                });
+                entry_row(input, "code", i, waiting, remove)
+            });
+            let blank = |(field, _): &Entry<InputState>| field.read(cx).value().trim().is_empty();
+            let another = Button::new("themespace-another-code")
+                .icon(icon::add())
+                .label("Add another code")
+                .outline()
+                .small()
+                .disabled(waiting || self.codes.last().is_some_and(blank))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    let entry = code_field(window, cx);
+                    entry.0.update(cx, |field, cx| field.focus(window, cx));
+                    this.codes.push(entry);
+                    this.message = None;
+                    cx.notify();
+                }));
             v_flex()
                 .gap_2()
                 .child(
@@ -51,49 +143,113 @@ impl AppearancePanel {
                         .font_weight(FontWeight::SEMIBOLD)
                         .child("Theme codes or links"),
                 )
-                .child(
-                    Input::new(&self.code)
-                        .aria_label("Theme codes or links")
-                        .when(wrong, |input| input.border_color(cx.theme().danger))
-                        .disabled(waiting),
-                )
-                .children(status)
-                .children(self.signing_in_box(cx))
+                .children(fields)
                 .child(
                     h_flex()
-                        .gap_3()
-                        .my_2()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(div().flex_1().h(px(1.)).bg(cx.theme().border))
-                        .child("OR USE A FILE OR JSON")
-                        .child(div().flex_1().h(px(1.)).bg(cx.theme().border)),
+                        .flex_wrap()
+                        .justify_between()
+                        .gap_2()
+                        .child(div().children(status))
+                        .child(another),
                 )
         });
-        let fields = v_flex()
-            .id("themespace-import-fields")
-            .flex_shrink(1.)
-            .min_h_0()
-            .overflow_y_scrollbar()
-            .gap_2()
-            .children(self.say(cx))
-            .children(code)
-            .child(self.drop_zone(waiting, cx))
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child("Theme JSON"),
-            )
-            .child(
-                div()
+        let jsons: Vec<_> = self
+            .jsons
+            .iter()
+            .enumerate()
+            .map(|(i, (field, _))| {
+                let area = div()
                     .font_family(cx.theme().mono_font_family.clone())
                     .child(
-                        Textarea::new(&self.json)
-                            .aria_label("Theme JSON")
+                        Textarea::new(field)
+                            .aria_label(named("Theme JSON", i))
                             .disabled(waiting),
-                    ),
+                    );
+                let remove = cx.listener(move |this, _, _, cx| {
+                    drop(this.jsons.remove(i));
+                    this.message = None;
+                    cx.notify();
+                });
+                entry_row(area, "JSON", i, waiting, remove)
+            })
+            .collect();
+        let blank = |(field, _): &Entry<TextareaState>| field.read(cx).value().trim().is_empty();
+        let another = Button::new("themespace-another-json")
+            .icon(icon::add())
+            .label("Add another JSON")
+            .outline()
+            .small()
+            .disabled(waiting || self.jsons.last().is_some_and(blank))
+            .on_click(cx.listener(|this, _, window, cx| {
+                let entry = json_field(window, cx);
+                entry.0.update(cx, |field, cx| field.focus(window, cx));
+                this.jsons.push(entry);
+                this.message = None;
+                // It's the last thing on the page.
+                this.import_scroll.scroll_to_bottom();
+                cx.notify();
+            }));
+        let json = (way == Way::Json).then(|| {
+            v_flex()
+                .gap_2()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Theme JSON"),
+                )
+                .children(jsons)
+                .child(h_flex().justify_end().child(another))
+        });
+        let files = (way == Way::Files).then(|| self.drop_zone(waiting, cx));
+        let ways = [
+            (Way::Codes, "Codes"),
+            (Way::Files, "Files"),
+            (Way::Json, "JSON"),
+        ]
+        .into_iter()
+        .filter(|(other, _)| self.is_online() || *other != Way::Codes)
+        .map(|(other, label)| {
+            Button::new(SharedString::from(format!("themespace-import-{label}")))
+                .label(label)
+                .ghost()
+                .small()
+                .selected(way == other)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(browser) = &mut this.browser {
+                        browser.way = Some(other);
+                    }
+                    this.message = None;
+                    cx.notify();
+                }))
+        });
+        let ways = h_flex().gap_0p5().children(ways.collect::<Vec<_>>());
+        let fields = v_flex()
+            .gap_2()
+            .child(ways)
+            .children(self.say(cx))
+            .children(self.signing_in_box(cx))
+            .child(
+                v_flex()
+                    .min_h(px(WAY_HEIGHT))
+                    .children(code)
+                    .children(files)
+                    .children(json),
             );
+        let fields = v_flex()
+            .relative()
+            .flex_shrink(1.)
+            .min_h_0()
+            .child(
+                div()
+                    .id("themespace-import-fields")
+                    .flex_shrink(1.)
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.import_scroll)
+                    .child(fields),
+            )
+            .vertical_scrollbar(&self.import_scroll);
         let cancel = (!self.is_signing_in()).then(|| {
             Button::new("themespace-cancel-import")
                 .label("Cancel")
@@ -117,32 +273,48 @@ impl AppearancePanel {
             .gap_3()
             .child(fields)
             .child(
-                h_flex().justify_end().gap_2().children(cancel).child(
-                    Button::new("themespace-import-theme")
-                        .icon(icon::add())
-                        .label("Import")
-                        .when(ready, |b| b.primary())
-                        .when(!ready, |b| b.outline())
-                        .disabled(!ready)
-                        .on_click(cx.listener(|this, _, _, cx| this.import_entered(cx))),
-                ),
+                // A file comes in as soon as it's chosen.
+                h_flex()
+                    .justify_end()
+                    .gap_2()
+                    .children(cancel)
+                    .children((way != Way::Files).then(|| {
+                        Button::new("themespace-import-theme")
+                            .icon(icon::add())
+                            .label("Import")
+                            .when(ready, |b| b.primary())
+                            .when(!ready, |b| b.outline())
+                            .disabled(!ready)
+                            .on_click(cx.listener(|this, _, _, cx| this.import_entered(cx)))
+                    })),
             )
     }
 
-    /// The code if one was typed, or else the JSON.
-    fn entered(&self, cx: &App) -> String {
-        match self.code.read(cx).value().trim() {
-            "" => self.json.read(cx).value().trim().to_owned(),
-            code => code.to_owned(),
-        }
+    fn way(&self) -> Way {
+        let chosen = self.browser.as_ref().and_then(|b| b.way);
+        chosen.unwrap_or(match self.is_online() {
+            true => Way::Codes,
+            false => Way::Files,
+        })
+    }
+
+    /// What's in the fields they see.
+    fn entered(&self, cx: &App) -> Vec<String> {
+        let all: Vec<_> = match self.way() {
+            Way::Codes => self.codes.iter().map(|(f, _)| f.read(cx).value()).collect(),
+            Way::Files => Vec::new(),
+            Way::Json => self.jsons.iter().map(|(f, _)| f.read(cx).value()).collect(),
+        };
+        let all = all.iter().map(|text| text.trim().to_owned());
+        all.filter(|text| !text.is_empty()).collect()
     }
 
     pub(super) fn import_entered(&mut self, cx: &mut Context<Self>) {
-        let entry = self.entered(cx);
-        if entry.is_empty() || self.is_looking_up() || self.is_signing_in() {
+        let entered = self.entered(cx);
+        if entered.is_empty() || self.is_looking_up() || self.is_signing_in() {
             return;
         }
-        self.bring(entry, cx);
+        self.bring(entered, cx);
     }
 
     /// Takes theme files, chosen or dropped.
@@ -159,11 +331,14 @@ impl AppearancePanel {
                 }
             }))
             .child(
-                h_flex()
-                    .justify_between()
+                v_flex()
+                    .min_h(px(WAY_HEIGHT - 26.))
+                    .items_center()
+                    .justify_center()
                     .gap_3()
                     .child(
                         v_flex()
+                            .items_center()
                             .gap(px(3.))
                             .child(div().font_weight(FontWeight::SEMIBOLD).child("Theme files"))
                             .child(quiet("Drop ThemeSpace .json files, or choose them", cx)),
@@ -253,18 +428,15 @@ impl AppearancePanel {
     }
 
     /// Brings in what was typed or pasted: codes, links, or themes as JSON.
-    pub(super) fn bring(&mut self, entered: String, cx: &mut Context<Self>) {
-        let bring = Bring::typed(&entered, self.is_online());
+    pub(super) fn bring(&mut self, entered: Vec<String>, cx: &mut Context<Self>) {
+        let bring = Bring::entered(&entered, self.is_online());
         self.message = None;
         #[cfg(feature = "online")]
         if bring.asks() {
             return self.look_up(bring, entered, cx);
         }
-        self.show(
-            bring.done(),
-            entered.trim_start().starts_with(['{', '[']),
-            cx,
-        );
+        let known = matches!(&entered[..], [one] if one.starts_with(['{', '[']));
+        self.show(bring.done(), known, cx);
     }
 
     /// Shows what was brought in before anything is kept. `known` is one theme that says
@@ -479,6 +651,39 @@ impl AppearancePanel {
         let text = format!("Now using {}.", name_of(settings(cx), id));
         self.tell(text, cx);
     }
+}
+
+/// What the first field and the ones under it are called aloud.
+fn named(title: &str, i: usize) -> SharedString {
+    match i {
+        0 => title.to_owned().into(),
+        i => format!("{title} {}", i + 1).into(),
+    }
+}
+
+/// A field, with a way to take it out again if it isn't the first.
+fn entry_row(
+    field: impl IntoElement,
+    one: &str,
+    i: usize,
+    off: bool,
+    remove: impl Fn(&gpui_kit::ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
+    let remove = (i > 0).then(|| {
+        let label = format!("Remove {one} {}", i + 1);
+        icon_button(
+            format!("themespace-remove-{one}-{i}"),
+            icon::close(),
+            "Remove",
+            label,
+        )
+        .disabled(off)
+        .on_click(remove)
+    });
+    h_flex()
+        .gap_1()
+        .child(div().flex_1().min_w_0().child(field))
+        .children(remove)
 }
 
 /// The text of a theme file.

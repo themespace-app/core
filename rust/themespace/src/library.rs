@@ -34,6 +34,54 @@ pub fn show_code(code: &str) -> String {
     }
 }
 
+/// What a field for codes shows while someone types in it, and where its caret goes,
+/// counted in characters. Codes are in capitals and get their dash by themselves; links
+/// stay as they are. Shipped themes' five letters have no dash, so it comes with the sixth.
+pub fn write_code(text: &str, caret: usize) -> (String, usize) {
+    if text.trim_start().starts_with(['{', '[']) {
+        return (text.to_owned(), caret);
+    }
+    let part = |part: &str| {
+        if let Some(at) = part.find([':', '/', '.', '#', '?']) {
+            // The start of a link looked like a code until now.
+            let (start, rest) = part.split_at(at);
+            return match start.chars().any(|c| c.is_ascii_lowercase()) {
+                true => part.to_owned(),
+                false => start.replace('-', "").to_ascii_lowercase() + rest,
+            };
+        }
+        let part = part.to_ascii_uppercase();
+        let letters = part.replace('-', "");
+        let has_dash = letters.len() >= 4 && part.find('-') == Some(4);
+        match letters.split_at_checked(4) {
+            Some((start, end)) if has_dash || (6..=8).contains(&letters.len()) => {
+                format!("{start}-{end}")
+            }
+            _ => letters,
+        }
+    };
+    let between = |c: char| c.is_whitespace() || c == ',';
+    let mut written = String::new();
+    for piece in text.split_inclusive(between) {
+        let end = piece.trim_end_matches(between);
+        written += &part(end);
+        written += &piece[end.len()..];
+    }
+    // After the same letters as before.
+    let mut left = text.chars().take(caret).filter(|c| *c != '-').count();
+    let at_end = caret >= text.chars().count();
+    let place = written.chars().take_while(|c| {
+        let before = left > 0;
+        left -= usize::from(before && *c != '-');
+        before
+    });
+    let caret = match at_end {
+        true => written.chars().count(),
+        false => place.count(),
+    };
+    (written, caret)
+}
+
 impl Theme {
     /// Whether its name or author holds every word of a search.
     pub fn matches(&self, query: &str) -> bool {

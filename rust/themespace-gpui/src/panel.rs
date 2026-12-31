@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use gpui_kit::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
     FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Role as Kind, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, Window,
+    Render, Role as Kind, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Task, Window,
     base::TestSupportExt as _,
     component::{
         ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
@@ -100,8 +100,10 @@ pub struct AppearancePanel {
     message: Option<Message>,
     controls: Vec<(Control, Entity<SliderState>)>,
     search: Entity<InputState>,
-    code: Entity<InputState>,
-    json: Entity<TextareaState>,
+    /// A field for each code or link to import, and for each theme's JSON.
+    codes: Vec<import::Entry<InputState>>,
+    jsons: Vec<import::Entry<TextareaState>>,
+    import_scroll: ScrollHandle,
     name: Entity<InputState>,
     circles: Circles,
     /// A file window, or a file being read.
@@ -137,10 +139,10 @@ struct SigningIn {
 enum Message {
     Done(SharedString),
     Problem(SharedString),
-    /// A code that opened nothing, which signing in may change. Then what was typed, to
-    /// open again.
+    /// A code that opened nothing, which signing in may change. Then everything that was
+    /// entered, to open again.
     #[cfg(feature = "online")]
-    Locked(SharedString, String),
+    Locked(SharedString, Vec<String>),
 }
 
 /// "Add a theme", while it's open.
@@ -155,6 +157,8 @@ struct Browser {
     starred: Vec<String>,
     shown: usize,
     importing: bool,
+    /// How they import. Codes come first, or files where there's nowhere to look one up.
+    way: Option<import::Way>,
     /// What was brought in, before someone decides.
     found: Vec<Added>,
     /// The ones of those that aren't ticked, by their place in the list.
@@ -300,13 +304,7 @@ impl AppearancePanel {
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
         let search = input("Search names and authors");
-        let code = input("KQMX-HTZR");
         let name = input("Rosewood");
-        let json = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(7)
-                .placeholder(import::EXAMPLE)
-        });
         subscriptions.push(cx.subscribe(&search, |this, search, event, cx| {
             if matches!(event, InputEvent::Change) {
                 let is_typing = !search.read(cx).value().trim().is_empty();
@@ -318,20 +316,6 @@ impl AppearancePanel {
                     browser.shown = PAGE;
                 }
                 this.load_explore(true, cx);
-                cx.notify();
-            }
-        }));
-        subscriptions.push(cx.subscribe(&code, |this, _, event, cx| match event {
-            InputEvent::Change => {
-                this.message = None;
-                cx.notify();
-            }
-            InputEvent::PressEnter { .. } => this.import_entered(cx),
-            _ => {}
-        }));
-        subscriptions.push(cx.subscribe(&json, |this, _, event, cx| {
-            if matches!(event, InputEvent::Change) {
-                this.message = None;
                 cx.notify();
             }
         }));
@@ -372,8 +356,9 @@ impl AppearancePanel {
             message: None,
             controls,
             search,
-            code,
-            json,
+            codes: vec![import::code_field(window, cx)],
+            jsons: vec![import::json_field(window, cx)],
+            import_scroll: ScrollHandle::new(),
             name,
             circles: Circles::default(),
             file: None,

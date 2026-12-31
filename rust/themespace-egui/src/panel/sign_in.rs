@@ -3,7 +3,7 @@ use super::*;
 
 impl AppearancePanel {
     /// Opens what only ThemeSpace can. `entered` is to open again after signing in.
-    pub(super) fn look_up(&mut self, ctx: &egui::Context, bring: Bring, entered: String) {
+    pub(super) fn look_up(&mut self, ctx: &egui::Context, bring: Bring, entered: Vec<String>) {
         let (server, login) = (self.server.clone(), self.login.clone());
         self.message = None;
         let answer = Waiting::start(ctx, move || Ok(bring.ask(&server, login.as_ref())));
@@ -99,7 +99,7 @@ impl AppearancePanel {
     }
 
     /// `entered` is what to open afterwards.
-    pub(super) fn start_sign_in(&mut self, ctx: &egui::Context, entered: Option<String>) {
+    pub(super) fn start_sign_in(&mut self, ctx: &egui::Context, entered: Option<Vec<String>>) {
         let (server, app) = (self.server.clone(), self.app_name.clone());
         let step = Step::Starting(Waiting::start(ctx, move || SignIn::start(&server, &app)));
         self.signing_in = Some(SigningIn { entered, step });
@@ -107,7 +107,7 @@ impl AppearancePanel {
     }
 
     /// `entered` is what to open afterwards.
-    fn offer(&mut self, ui: &mut Ui, colors: &Colors, why: &str, entered: Option<String>) {
+    fn offer(&mut self, ui: &mut Ui, colors: &Colors, why: &str, entered: Option<Vec<String>>) {
         step_box(ui, |ui| {
             look::line(ui, |ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

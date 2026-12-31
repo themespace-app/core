@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { signIn, signOut, type Code, type Login } from "../core/online";
-import { bring, files, typed, type Item } from "../core/bring";
+import { bring, entered as itemsOf, files, type Item } from "../core/bring";
 import { add as addOne, insertAll, type Added } from "../core/settings";
 import { More, Right, User } from "./icons";
 import { Menu, type MenuItem } from "./menu";
@@ -79,7 +79,7 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
    * itself what it is, which the app wears at once. `entered` is what to open again
    * after signing in.
    */
-  async function open(items: Item[], known: boolean, entered?: string, by = login): Promise<Outcome> {
+  async function open(items: Item[], known: boolean, entered?: string[], by = login): Promise<Outcome> {
     const { themes, problem, locked, ended } = await bring(items, store.catalog, server, by);
     if (ended) leave();
     if (known && themes.length === 1 && !problem) {
@@ -95,11 +95,13 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
     const again = locked && !store.login() ? { locked: entered } : {};
     return problem ? { say: { text: problem, problem: true, ...again } } : {};
   }
-  const enterText = (entered: string, by?: Login) =>
-    work(() => open(typed(entered, online), /^[\s\ufeff]*[[{]/.test(entered), entered, by ?? login));
+  const enterAll = (entered: string[], by?: Login) => {
+    const known = entered.length === 1 && /^[\s\ufeff]*[[{]/.test(entered[0]);
+    return work(() => open(itemsOf(entered, online), known, entered, by ?? login));
+  };
 
   /** Asks for a code to approve, opens the browser at it, then opens `entered`, if there is any. */
-  async function enter(entered?: string) {
+  async function enter(entered?: string[]) {
     const stop = new AbortController(),
       signal = AbortSignal.any([stop.signal, leaving.current!.signal]);
     const cancel = () => stop.abort();
@@ -117,7 +119,7 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
       );
       if (login) void signOut(login);
       store.setLogin(next);
-      if (entered) void enterText(entered, next);
+      if (entered) void enterAll(entered, next);
     } catch (error) {
       if (!signal.aborted) say({ text: (error as Error).message, problem: true });
     }
@@ -132,8 +134,8 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
     openPage,
     leave,
     enter,
-    /** Opens what someone typed or pasted. */
-    bring: (entered: string) => enterText(entered),
+    /** Opens everything someone typed or pasted. */
+    bring: (entered: string[]) => enterAll(entered),
     bringFiles: (chosen: File[]) => work(async () => open(await files(chosen), true)),
     found,
     forget: () => setFound(undefined),

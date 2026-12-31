@@ -45,6 +45,45 @@ export function typed(text: string, online: boolean): Item[] {
   return parts;
 }
 
+/** Everything someone entered, each part as `typed` reads it. */
+export function entered(entries: readonly string[], online: boolean): Item[] {
+  const many = entries.filter(isJson).length > 1;
+  let count = 0;
+  return entries.flatMap((entry) => {
+    const items = typed(entry, online);
+    if (!isJson(entry)) return items;
+    count++;
+    return items.map((it) => ({ ...it, name: many ? `JSON ${count}` : "JSON" }));
+  });
+}
+
+/**
+ * What a field for codes shows while someone types in it, and where its caret goes. Codes
+ * are in capitals and get their dash by themselves; links stay as they are. Shipped themes'
+ * five letters have no dash, so it comes with the sixth.
+ */
+export function writeCode(text: string, caret = text.length): [string, number] {
+  if (isJson(text)) return [text, caret];
+  const written = text.replace(/[^\s,]+/g, (part) => {
+    const at = part.search(/[:/.#?]/);
+    if (at >= 0) {
+      // The start of a link looked like a code until now.
+      const start = part.slice(0, at);
+      return /[a-z]/.test(start) ? part : start.replaceAll("-", "").toLowerCase() + part.slice(at);
+    }
+    const letters = part.replaceAll("-", "").toUpperCase(),
+      { length } = letters;
+    const dash = (length >= 4 && part.indexOf("-") === 4) || (length >= 6 && length <= 8);
+    return dash ? `${letters.slice(0, 4)}-${letters.slice(4)}` : letters;
+  });
+  if (caret >= text.length) return [written, written.length];
+  // After the same letters as before.
+  let left = text.slice(0, caret).replaceAll("-", "").length,
+    place = 0;
+  while (left > 0) if (written[place++] !== "-") left--;
+  return [written, place];
+}
+
 /** Theme files. */
 export const files = (chosen: readonly File[]): Promise<Item[]> =>
   Promise.all(
