@@ -148,7 +148,11 @@ impl Link {
         let (before, mut settings, problem);
         match ask {
             Ask::Look => return json!({ "mark": mark }).to_string(),
-            Ask::Open => return json!({ "opened": self.hub.open_window() }).to_string(),
+            Ask::Open => {
+                // A page in an app often can't open a browser.
+                let opened = self.hub.open_window() || start(Command::new("xdg-open").arg(PAGE));
+                return json!({ "opened": opened }).to_string();
+            }
             Ask::Hear { settings: s } => {
                 (before, settings) = (s.clone(), s);
                 problem = self.hear(&mut settings);
@@ -207,17 +211,7 @@ impl Hub {
         let Some(program) = self.window_program() else {
             return false;
         };
-        let mut command = Command::new(program);
-        command.arg("hub").stdin(Stdio::null());
-        command.stdout(Stdio::null()).stderr(Stdio::null());
-        // It stays when this app is stopped from a terminal.
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        let Ok(mut child) = command.spawn() else {
-            return false;
-        };
-        thread::spawn(move || child.wait());
-        true
+        start(Command::new(program).arg("hub"))
     }
 
     /// Changes whenever [`has_news`](Self::has_news) would, a change that waits does, or
@@ -227,6 +221,20 @@ impl Hub {
         let _ = write!(mark, "{:?} {:?} {here}", self.look(), self.waiting_mark());
         mark
     }
+}
+
+/// Starts a program that has nothing more to do with this one.
+fn start(command: &mut Command) -> bool {
+    command.stdin(Stdio::null());
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    // It stays when this app is stopped from a terminal.
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(command, 0);
+    let Ok(mut child) = command.spawn() else {
+        return false;
+    };
+    thread::spawn(move || child.wait());
+    true
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
  * Uses the panel's hub row, with another app on the same computer. Both are in the folder that
  * `hidden.mjs` made for them. The Tauri app uses this one too.
  */
-import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { homedir } from "node:os";
@@ -31,6 +31,12 @@ export async function useHub(page, { visit }) {
   await row.waitFor();
   await until(isOn, "it's on from the start");
   await until(() => says("Get hub"), "it isn't here yet");
+
+  // The program opens the page, which `hidden.mjs` writes down.
+  const pages = join(homedir(), "opened");
+  await button.click();
+  await until(() => existsSync(pages) && readFileSync(pages, "utf8").trim() === "https://themespace.app/hub", "Get hub opens its page");
+  rmSync(pages, { force: true });
 
   // Another app adds a theme, and has the ones from here.
   const paint = createRequire(import.meta.url)(native).link("Paint", process.execPath);
@@ -69,5 +75,6 @@ export async function useHub(page, { visit }) {
   if (!(await page.getByText("Rose of Paint").count())) wrong.push("the hub: an app that's off keeps its themes");
   await toggle.click();
   await until(isOn, "it turns on again");
+  await wait(300);
   return wrong;
 }

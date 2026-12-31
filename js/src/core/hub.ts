@@ -132,7 +132,7 @@ export function createHub(app: {
     turn: (on: boolean) => act({ do: "turn", on }),
     /** Keeps this app's copy of a theme, or takes the other one. */
     settle: (id: string, mine: boolean) => act({ do: "settle", id, mine }),
-    /** Opens the hub, or brings it forward. `false` when it isn't on this computer. */
+    /** Opens the hub, or the page to get it. `false` when neither worked. */
     open: () =>
       queue(async () => (await ask({ do: "open" })).opened === true).catch(() => false),
     hear() {

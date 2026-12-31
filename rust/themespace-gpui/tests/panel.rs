@@ -1687,8 +1687,10 @@ fn an_app_shares_its_themes_until_someone_turns_it_off(cx: &mut TestAppContext) 
     assert!(other.settings.find("my-theme").is_some());
     other.settings.remove("mine");
     other.sync();
+    let saves = app.saves.get();
     wait(cx);
     cx.update(|cx| assert!(settings(cx).find("mine").is_none()));
+    assert!(app.saves.get() > saves, "what another app did is saved too");
 
     app.click("ThemeSpace Hub", cx);
     wait(cx);

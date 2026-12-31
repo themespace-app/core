@@ -144,6 +144,9 @@ To leave it out of your app:
 <ThemeSpaceProvider hub={false}>
 ```
 
+Do that too if your panel has `library={false}` or `themes={false}`: the row to turn it off is
+only there with both.
+
 On a website there's no hub, and no row.
 
 ## Working on it
