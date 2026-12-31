@@ -505,12 +505,14 @@ pub(crate) fn star(painter: &Painter, center: Pos2, side: f32, filled: bool, col
     });
     let points: Vec<Pos2> = points.collect();
     if filled {
-        // A star isn't convex, so it's filled from its middle.
-        for i in 0..10 {
-            let part = vec![center, points[i], points[(i + 1) % 10]];
-            painter.add(Shape::convex_polygon(part, color, Stroke::new(0.6, color)));
+        // A star isn't convex, so it's filled from its middle. The outline smooths its edge.
+        let mut inside = egui::Mesh::default();
+        inside.colored_vertex(center, color);
+        for (i, point) in (0..10).zip(&points) {
+            inside.colored_vertex(*point, color);
+            inside.add_triangle(0, i + 1, (i + 1) % 10 + 1);
         }
-        return;
+        painter.add(inside);
     }
     painter.add(Shape::closed_line(
         points,
