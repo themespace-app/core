@@ -113,7 +113,7 @@ impl AppearancePanel {
         self.message = Some(Message::Problem(problem.into()));
     }
 
-    /// Does what someone chose in "Other apps".
+    /// Does what someone chose in "ThemeSpace Hub".
     fn choose_sharing(
         &mut self,
         how: impl FnOnce(&mut Hub, &mut Settings) -> Result<Synced, Error>,
@@ -123,7 +123,7 @@ impl AppearancePanel {
         self.sync(settings(cx).clone(), how, cx);
     }
 
-    pub(super) fn other_apps(&mut self, cx: &mut Context<Self>) -> Div {
+    pub(super) fn hub_card(&mut self, cx: &mut Context<Self>) -> Div {
         let (shared, grouped) = (settings(cx).is_shared(), settings(cx).is_grouped());
         let (places, clashes) = match self.hub() {
             Some(hub) if shared => (hub.places().to_vec(), hub.clashes().to_vec()),
@@ -134,7 +134,7 @@ impl AppearancePanel {
             None => themespace::hub::summary(settings(cx), &places, &clashes),
         };
         let open = self.sharing.open;
-        let header = fold("themespace-other-apps", "Other apps", hint, open, cx).on_click(
+        let header = fold("themespace-hub", "ThemeSpace Hub", hint, open, cx).on_click(
             cx.listener(|this, _, _, cx| {
                 this.sharing.open = !this.sharing.open;
                 cx.notify();

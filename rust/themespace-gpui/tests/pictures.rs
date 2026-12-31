@@ -112,7 +112,7 @@ mod linux {
             }
         }
         /// Sharing with an app called Paint: off, on, and with a theme both changed.
-        fn other_apps(&mut self, name: &str) {
+        fn hub_card(&mut self, name: &str) {
             let shared = self.folder.join(format!("hub-{}", std::process::id()));
             let mut paint = Hub::of_program(&shared, "Paint", env!("CARGO_MANIFEST_DIR"));
             let mut theirs = Settings::default();
@@ -129,12 +129,12 @@ mod linux {
                 panel.hub = Some(folder);
                 cx.notify();
             });
-            self.choose("Other apps");
-            self.save(&format!("{name}-other-apps-off"));
+            self.choose("ThemeSpace Hub");
+            self.save(&format!("{name}-hub-off"));
             self.choose("Share themes");
-            self.save(&format!("{name}-other-apps"));
+            self.save(&format!("{name}-hub"));
             self.choose("Group with Paint");
-            self.save(&format!("{name}-other-apps-grouped"));
+            self.save(&format!("{name}-hub-grouped"));
             rose.description = "theirs".to_owned();
             theirs.insert(rose.clone(), None);
             paint.sync(&mut theirs).unwrap();
@@ -145,12 +145,12 @@ mod linux {
                 apply(next, cx);
             });
             self.settle();
-            self.save(&format!("{name}-other-apps-clash"));
+            self.save(&format!("{name}-hub-clash"));
             self.choose("Use the other app's");
             self.choose("Remove Rose");
             self.choose("Remove theme");
             self.choose("Share themes");
-            self.choose("Other apps");
+            self.choose("ThemeSpace Hub");
             self.panel.update(&mut self.cx, |panel, cx| {
                 panel.hub = None;
                 cx.notify();
@@ -306,7 +306,7 @@ mod linux {
             picture.choose("Interface");
             picture.save(&format!("{name}-interface"));
             picture.choose("Interface");
-            picture.other_apps(name);
+            picture.hub_card(name);
             picture.choose("Edit My blossom");
             picture.save(&format!("{name}-edit"));
             // The swatch is just right of its code.

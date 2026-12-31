@@ -118,7 +118,7 @@ the page stops for that moment. The sign-in is kept in the page's storage. The
 ## Sharing with other apps
 
 On Linux, people can share the themes they make or add with their other apps that use
-ThemeSpace, under **Other apps**. They can also group apps, which then change theme
+ThemeSpace, under **ThemeSpace Hub**. They can also group apps, which then change theme
 together. It's off until they turn it on in each app, and it works offline: the themes
 are in a folder of their own on the computer (`$XDG_DATA_HOME/themespace`).
 

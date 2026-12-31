@@ -498,7 +498,7 @@ impl AppearancePanel {
             if self.sliders {
                 ui.add_space(10.0);
             }
-            self.other_apps(ui, settings, colors);
+            self.hub_card(ui, settings, colors);
         }
     }
 

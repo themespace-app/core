@@ -441,11 +441,14 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     other.settings.insert(named("nord", "Theirs"), None);
     other.sync();
     let mut h = harness(Mode::Dark, 1400.0);
-    assert!(h.query_by_label("Other apps").is_none(), "without a folder");
+    assert!(
+        h.query_by_label("ThemeSpace Hub").is_none(),
+        "without a folder"
+    );
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().settings.insert(named("nord", "Mine"), None);
     h.run();
-    click(&mut h, "Other apps");
+    click(&mut h, "ThemeSpace Hub");
     assert!(h.query_by_label("Group with Paint").is_none());
     assert!(h.state().settings.find("theirs").is_none());
     let saves = h.state().saves;
@@ -530,7 +533,7 @@ fn a_change_that_waits_in_the_hub_is_worn_and_not_saved() {
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().floats = true;
     h.run();
-    click(&mut h, "Other apps");
+    click(&mut h, "ThemeSpace Hub");
     click(&mut h, "Share themes");
     let own = fill(&h);
     let (before, saves) = (h.state().settings.clone(), h.state().saves);
@@ -585,7 +588,7 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page() {
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().floats = true;
     h.run();
-    click(&mut h, "Other apps");
+    click(&mut h, "ThemeSpace Hub");
     click(&mut h, "Share themes");
     assert_ne!(fill(&h), background(shipped("dracula"), Dark));
     click(&mut h, "Group with Paint");
@@ -648,9 +651,9 @@ fn a_theme_changed_in_two_apps_asks_which_to_keep() {
         let mut h = harness(Mode::Dark, 1400.0);
         h.state_mut().panel.hub = Some(other.folder.clone());
         h.run();
-        click(&mut h, "Other apps");
+        click(&mut h, "ThemeSpace Hub");
         click(&mut h, "Share themes");
-        click(&mut h, "Other apps");
+        click(&mut h, "ThemeSpace Hub");
         let change = |settings: &mut Settings, description: &str| {
             let mut theme = settings.find("rose").unwrap().clone();
             theme.description = description.to_owned();
@@ -1732,12 +1735,12 @@ fn pictures() {
         other.sync();
         h.state_mut().panel.hub = Some(other.folder.clone());
         h.run();
-        click(&mut h, "Other apps");
-        save(&mut h, &format!("{name}-other-apps-off"));
+        click(&mut h, "ThemeSpace Hub");
+        save(&mut h, &format!("{name}-hub-off"));
         click(&mut h, "Share themes");
-        save(&mut h, &format!("{name}-other-apps"));
+        save(&mut h, &format!("{name}-hub"));
         click(&mut h, "Group with Paint");
-        save(&mut h, &format!("{name}-other-apps-grouped"));
+        save(&mut h, &format!("{name}-hub-grouped"));
         for (settings, text) in [
             (&mut other.settings, "theirs"),
             (&mut h.state_mut().settings, "mine"),
@@ -1748,11 +1751,11 @@ fn pictures() {
         }
         other.sync();
         h.run();
-        save(&mut h, &format!("{name}-other-apps-clash"));
+        save(&mut h, &format!("{name}-hub-clash"));
         click(&mut h, "Use the other app's");
         h.state_mut().settings.remove("rose");
         click(&mut h, "Share themes");
-        click(&mut h, "Other apps");
+        click(&mut h, "ThemeSpace Hub");
         h.state_mut().panel.hub = None;
         h.run();
         click(&mut h, "Share Orchid");

@@ -1651,12 +1651,12 @@ fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
     other.settings.insert(called("nord", "Theirs"), None);
     other.sync();
     let app = open(Mode::Dark, cx);
-    assert!(!app.shows("Other apps", cx), "without a folder");
+    assert!(!app.shows("ThemeSpace Hub", cx), "without a folder");
     other.meet(&app, cx);
     alter(cx, |s| {
         s.insert(called("nord", "Mine"), None);
     });
-    app.click("Other apps", cx);
+    app.click("ThemeSpace Hub", cx);
     assert!(!app.shows("Group with Paint", cx));
     cx.update(|cx| assert!(settings(cx).find("theirs").is_none()));
     let saves = app.saves.get();
@@ -1690,7 +1690,7 @@ fn a_change_that_waits_in_the_hub_is_worn_and_not_saved(cx: &mut TestAppContext)
     let mut other = Elsewhere::new("waiting");
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("Other apps", cx);
+    app.click("ThemeSpace Hub", cx);
     app.click("Share themes", cx);
     let own = cx.update(|cx| cx.theme().background);
     let (before, saves) = (cx.update(|cx| settings(cx).clone()), app.saves.get());
@@ -1744,7 +1744,7 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppConte
     other.sync();
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("Other apps", cx);
+    app.click("ThemeSpace Hub", cx);
     app.click("Share themes", cx);
     cx.update(|cx| assert_ne!(cx.theme().background, background("dracula", Dark)));
     app.click("Group with Paint", cx);
@@ -1825,9 +1825,9 @@ fn settle(answer: &str, kept: &str, cx: &mut TestAppContext) {
     other.sync();
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("Other apps", cx);
+    app.click("ThemeSpace Hub", cx);
     app.click("Share themes", cx);
-    app.click("Other apps", cx);
+    app.click("ThemeSpace Hub", cx);
     assert!(!app.shows("Share themes", cx));
     let change = |settings: &mut Settings, description: &str| {
         let mut theme = settings.find("rose").unwrap().clone();

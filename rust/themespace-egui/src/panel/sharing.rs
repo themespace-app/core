@@ -27,7 +27,7 @@ pub(super) struct Sharing {
     awake: Option<Arc<()>>,
 }
 
-/// What someone did in "Other apps".
+/// What someone did in "ThemeSpace Hub".
 enum Did {
     Share(bool),
     Join(Place),
@@ -107,7 +107,7 @@ impl AppearancePanel {
         self.message = Some(Message::Problem(problem));
     }
 
-    pub(super) fn other_apps(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
+    pub(super) fn hub_card(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
         let (shared, grouped) = (settings.is_shared(), settings.is_grouped());
         let Some(hub) = self.hub() else {
             return;
@@ -121,7 +121,7 @@ impl AppearancePanel {
             None => themespace::hub::summary(settings, &places, &clashes),
         };
         let mut did = None;
-        fold(ui, "Other apps", &hint, &mut self.sharing.open, |ui| {
+        fold(ui, "ThemeSpace Hub", &hint, &mut self.sharing.open, |ui| {
             for clash in clashes {
                 let hint = "Changed here and in another app. Only one is kept.";
                 row(ui, &clash.name, hint, |ui| {

@@ -459,7 +459,7 @@ impl AppearancePanel {
             page = page.child(self.interface(window, cx));
         }
         if self.offers_sharing() {
-            page = page.child(self.other_apps(cx));
+            page = page.child(self.hub_card(cx));
         }
         page
     }
