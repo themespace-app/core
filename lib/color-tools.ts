@@ -4,6 +4,7 @@ import {
   hexPattern,
   luminance,
   parseTheme,
+  readableOn,
   rgb,
   type Appearance,
   type BaseRole,
@@ -249,6 +250,98 @@ export function transformPalette(
     ...theme,
     modes: { ...theme.modes, [appearance]: next },
   };
+}
+
+/** How far each goes, from -100 to 100. At 0 it changes nothing. */
+export type Adjustment = {
+  /** Toward blue, or toward orange. */
+  warmth: number;
+  /** Around the color wheel. Red still means wrong and green still means right. */
+  hue: number;
+  /** Toward gray, or toward stronger colors. */
+  vividness: number;
+  brightness: number;
+  /** How far everything stands off the background. */
+  contrast: number;
+};
+const meanings = /^(success|warning|error|info|ansi\d+)$/;
+const grounds = /^(background|surface|elevated|input|border|hover|selection)$/;
+/** What sits on a fill, and the fill it sits on. */
+const fills: [on: string, fill: string][] = [
+  ["accentForeground", "accentFill"],
+  ["accent2Foreground", "accent2"],
+  ["accent3Foreground", "accent3"],
+  ["selectionForeground", "selection"],
+];
+
+/** One side with its colors moved together. What could be read still can. */
+export function adjustPalette(palette: Palette, by: Adjustment): Palette {
+  if (!Object.values(by).some(Boolean)) return palette;
+  const { overrides, ...base } = palette;
+  const [warmth, hue, vividness, brightness, stand] = [
+    by.warmth,
+    by.hue,
+    by.vividness,
+    by.brightness,
+    by.contrast,
+  ].map((value) => Math.max(-100, Math.min(100, value)) / 100);
+  const dark = luminance(palette.background) < 0.25,
+    ground = hexToHsl(palette.background)[2];
+  const toward = (from: number, to: number, much: number) =>
+    from + (to - from) * much;
+  const move = (hex: string, role: string) => {
+    let [h, s, l] = hexToHsl(hex);
+    if (!meanings.test(role)) h += hue * 180;
+    // A gray has no color to make stronger.
+    s = vividness < 0 ? s * (1 + vividness) : Math.min(100, s * (1 + vividness));
+    if (warmth) {
+      const [r, g, b] = rgb(hslToHex(h, s, l)),
+        tinted = [r * (1 + warmth * 0.3), g, b * (1 - warmth * 0.3)].map((v) =>
+          Math.round(Math.min(255, v)).toString(16).padStart(2, "0"),
+        );
+      [h, s] = hexToHsl(`#${tinted.join("")}`);
+    }
+    if (grounds.test(role)) {
+      // Near its own end there's little room, so it goes further.
+      const near = brightness > 0 !== dark;
+      l = toward(l, brightness > 0 ? 100 : 0, Math.abs(brightness) * (near ? 0.8 : 0.18));
+      l = toward(l, stand > 0 === dark ? 0 : 100, Math.abs(stand) * (stand > 0 ? 0.6 : 0.08));
+    } else {
+      l = toward(l, brightness > 0 ? 100 : 0, Math.abs(brightness) * 0.2);
+      l =
+        stand > 0
+          ? toward(l, dark ? 100 : 0, stand * 0.5)
+          : toward(l, ground, -stand * 0.35);
+    }
+    return hslToHex(h, s, l);
+  };
+  const all: Record<string, string> = { ...base, ...overrides },
+    next = Object.fromEntries(
+      Object.entries(all).map(([role, hex]) => [role, move(hex, role)]),
+    );
+  for (const role of Object.keys(all)) {
+    if (grounds.test(role) || fills.some((pair) => pair.includes(role)))
+      continue;
+    const on = ["foreground", "muted"].includes(role)
+      ? ["background", "surface"]
+      : ["background"];
+    const was = Math.min(...on.map((one) => contrast(all[role], all[one])));
+    next[role] = ensureContrastAgainst(
+      next[role],
+      on.map((one) => next[one]),
+      Math.min(4.5, was),
+      dark,
+    );
+  }
+  for (const [on, fill] of fills) {
+    if (!overrides[on]) continue;
+    const under = next[fill] ?? next.accent;
+    next[on] = overrides[on];
+    if (contrast(next[on], under) < 4.5) next[on] = readableOn(under);
+  }
+  const pick = (from: object) =>
+    Object.fromEntries(Object.keys(from).map((role) => [role, next[role]]));
+  return { ...pick(base), overrides: pick(overrides) } as Palette;
 }
 
 function toBase64Url(bytes: Uint8Array): string {
