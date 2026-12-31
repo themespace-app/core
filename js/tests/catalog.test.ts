@@ -4,7 +4,7 @@ import test from "node:test";
 import { presets } from "../../lib/theme";
 import { createCatalog, everything, pick, themespace, tinted } from "../src/core/catalog";
 import { snapshot } from "../src/core/css";
-import { bring, files, typed } from "../src/core/bring";
+import { bring, entered, files, typed, writeCodes } from "../src/core/bring";
 import { readPasted, uploadLink } from "../src/core/link";
 import {
   add,
@@ -160,4 +160,57 @@ test("many files can be brought in at once, as in the Rust crate", async () => {
     [],
     "These couldn't be opened: a.json, b.json, c.",
   ]);
+});
+
+test("a code is written in capitals with its dash, as in the Rust crate", () => {
+  const one = (text: string, caret?: number) => {
+    const [codes, at] = writeCodes(text, caret);
+    assert.equal(codes.length, 1, text);
+    return [codes[0], at] as const;
+  };
+  // As it's typed, a letter at a time.
+  const typeIn = (keys: string) => [...keys].reduce((text, key) => one(text + key)[0], "");
+  for (const [keys, shown] of [
+    ["kqmx", "KQMX"],
+    ["shjlk", "SHJLK"],
+    ["kqmxht", "KQMX-HT"],
+    ["kqmxhtzr", "KQMX-HTZR"],
+    ["kqmx-htzr", "KQMX-HTZR"],
+    ["kqmx htzr", "KQMX-HTZR"],
+    // There's no room for a ninth.
+    ["kqmxhtzrbb", "KQMX-HTZR"],
+    ["https://themespace.app/themes/SHJLK", "https://themespace.app/themes/SHJLK"],
+  ])
+    assert.equal(typeIn(keys), shown);
+  const link = "https://my-site.com/#share=aB-c";
+  assert.deepEqual(one(link, 3), [link, 3]);
+  assert.deepEqual(one('{"a": 1}', 2), ['{"a": 1}', 2]);
+  // The dash can be taken out again, and the caret stays by its letter.
+  assert.deepEqual(one("KQMX-", 5), ["KQMX-", 5]);
+  assert.deepEqual(one("KQbMXHT", 3), ["KQBM-XHT", 3]);
+  assert.deepEqual(one("KQMXbHT", 5), ["KQMX-BHT", 6]);
+  // A ninth typed in the middle doesn't push the last one out.
+  assert.deepEqual(one("KQbMX-HTZR", 3), ["KQMX-HTZR", 2]);
+});
+
+test("a list of codes gets a field for each, as in the Rust crate", () => {
+  const link = "https://themespace.app/themes/SHJLK";
+  for (const [text, codes] of [
+    ["kqmxhtzr\nshjlk\n", ["KQMX-HTZR", "SHJLK"]],
+    ["kqmx-htzr, bcdfghjk", ["KQMX-HTZR", "BCDF-GHJK"]],
+    [" shjlk bcdf-ghjk ", ["SHJLK", "BCDF-GHJK"]],
+    [`shjlk ${link}`, ["SHJLK", link]],
+    ["kqmx htzr\n", ["KQMX", "HTZR"]],
+    ["shjlk,", ["SHJLK"]],
+  ] as const)
+    assert.deepEqual(writeCodes(text)[0], codes);
+});
+
+test("many entries can be brought in at once, as in the Rust crate", async () => {
+  await everything.load();
+  const nord = everything.codeOf("nord")!;
+  const named = (name: string) => JSON.stringify({ ...presets[9], name });
+  const broken = "That JSON is incomplete or has a mistake in it.";
+  assert.deepEqual(await brought(entered([nord, named("A"), "{", named("B")], true)), [["Nord", "A", "B"], `JSON 2: ${broken}`]);
+  assert.deepEqual(await brought(entered([nord, "{"], true)), [["Nord"], broken]);
 });

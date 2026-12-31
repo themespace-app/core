@@ -14,11 +14,10 @@ impl AppearancePanel {
             self.login_read = None;
             self.saved = Saved::default();
         }
-        for input in [&self.search, &self.code] {
-            input.update(cx, |input, cx| input.set_value("", window, cx));
-        }
-        self.json
+        self.search
             .update(cx, |input, cx| input.set_value("", window, cx));
+        self.codes = vec![import::code_field(window, cx)];
+        self.jsons = vec![import::json_field(window, cx)];
         self.message = None;
         self.browser = Some(Browser {
             shown: PAGE,
@@ -61,7 +60,7 @@ impl AppearancePanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        // Importing fits its fields; browsing keeps one size as lists come and go.
+        // Both keep one size, whatever is in them.
         let browser = self.browser.as_mut()?;
         let importing = browser.importing;
         // The field that had the keyboard is gone when the page changes.
@@ -88,8 +87,10 @@ impl AppearancePanel {
             }))
             .occlude()
             .w(width)
-            .when(importing, |d| d.max_h(height))
-            .when(!importing, |d| d.h(height))
+            .h(match importing {
+                true => height.min(px(420.)),
+                false => height,
+            })
             .p(px(22.))
             .gap_2()
             .rounded(cx.theme().radius_lg)

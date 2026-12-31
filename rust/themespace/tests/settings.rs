@@ -2,7 +2,7 @@ use themespace::{
     Added,
     Appearance::{Dark, Light},
     Bring, CONTROLS, Catalog, Collection, Color, Mode, Pasted, ROLES, Settings, Tab, Theme,
-    preview, read_code, show_code, theme_link, upload_link,
+    preview, read_code, show_code, theme_link, upload_link, write_codes,
 };
 
 fn nord() -> Theme {
@@ -567,6 +567,90 @@ fn many_themes_can_be_brought_in_at_once() {
         Some("That isn't a theme's JSON.")
     );
     assert!(Bring::typed("kqmx-htzr", true).asks());
+}
+
+#[test]
+fn a_code_is_written_in_capitals_with_its_dash() {
+    let one = |text: &str, caret| {
+        let (mut codes, caret) = write_codes(text, caret);
+        assert_eq!(codes.len(), 1, "{text}");
+        (codes.remove(0), caret)
+    };
+    // As it's typed, a letter at a time.
+    let type_in = |keys: &str| {
+        let mut text = String::new();
+        for key in keys.chars() {
+            text.push(key);
+            text = one(&text, text.len()).0;
+        }
+        text
+    };
+    for (typed, shown) in [
+        ("kqmx", "KQMX"),
+        ("shjlk", "SHJLK"),
+        ("kqmxht", "KQMX-HT"),
+        ("kqmxhtzr", "KQMX-HTZR"),
+        ("kqmx-htzr", "KQMX-HTZR"),
+        ("kqmx htzr", "KQMX-HTZR"),
+        // There's no room for a ninth.
+        ("kqmxhtzrbb", "KQMX-HTZR"),
+        (
+            "https://themespace.app/themes/SHJLK",
+            "https://themespace.app/themes/SHJLK",
+        ),
+    ] {
+        assert_eq!(type_in(typed), shown);
+    }
+    let link = "https://my-site.com/#share=aB-c";
+    assert_eq!(one(link, 3), (link.to_owned(), 3));
+    assert_eq!(one("{\"a\": 1}", 2), ("{\"a\": 1}".to_owned(), 2));
+    // The dash can be taken out again, and the caret stays by its letter.
+    assert_eq!(one("KQMX-", 5), ("KQMX-".to_owned(), 5));
+    assert_eq!(one("KQbMXHT", 3), ("KQBM-XHT".to_owned(), 3));
+    assert_eq!(one("KQMXbHT", 5), ("KQMX-BHT".to_owned(), 6));
+    // A ninth typed in the middle doesn't push the last one out.
+    assert_eq!(one("KQbMX-HTZR", 3), ("KQMX-HTZR".to_owned(), 2));
+}
+
+#[test]
+fn a_list_of_codes_gets_a_field_for_each() {
+    let link = "https://themespace.app/themes/SHJLK";
+    for (text, codes) in [
+        ("kqmxhtzr\nshjlk\n", vec!["KQMX-HTZR", "SHJLK"]),
+        ("kqmx-htzr, bcdfghjk", vec!["KQMX-HTZR", "BCDF-GHJK"]),
+        (" shjlk bcdf-ghjk ", vec!["SHJLK", "BCDF-GHJK"]),
+        (&format!("shjlk {link}"), vec!["SHJLK", link]),
+        ("kqmx htzr\n", vec!["KQMX", "HTZR"]),
+        ("shjlk,", vec!["SHJLK"]),
+    ] {
+        assert_eq!(write_codes(text, text.len()).0, codes);
+    }
+}
+
+#[test]
+fn many_entries_can_be_brought_in_at_once() {
+    let nord = Settings::default().code("nord").unwrap().to_owned();
+    let entries = |all: &[&str]| all.iter().map(|&e| e.to_owned()).collect::<Vec<_>>();
+    let mut theme = nord_named("A");
+    let first = theme.to_json();
+    theme.name = "B".to_owned();
+    let second = theme.to_json();
+    let brought = Bring::entered(&entries(&[&nord, &first, "{", &second]), true).done();
+    let names: Vec<_> = brought.themes.iter().map(|a| &a.theme.name[..]).collect();
+    assert_eq!(names, ["Nord", "A", "B"]);
+    let broken = "JSON 2: That JSON is incomplete or has a mistake in it.";
+    assert_eq!(brought.problem.as_deref(), Some(broken));
+    let one = Bring::entered(&entries(&[&nord, "{"]), true).done();
+    assert_eq!(
+        one.problem.as_deref(),
+        Some("That JSON is incomplete or has a mistake in it.")
+    );
+}
+
+fn nord_named(name: &str) -> Theme {
+    let mut theme = nord();
+    theme.name = name.to_owned();
+    theme
 }
 
 #[test]

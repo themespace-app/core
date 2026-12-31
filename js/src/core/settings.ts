@@ -26,6 +26,10 @@ export type Settings = {
   added: Added[];
   /** The IDs of the themes with a star, the last starred first. */
   favorites: string[];
+  /** What the hub last saw of this app. Only the hub's side reads it. */
+  seen?: unknown;
+  /** Someone turned the hub off here. */
+  apart?: true;
 };
 
 export const appearances = ["light", "dark"] as const;
@@ -267,5 +271,7 @@ export function readSettings(value: unknown, catalog: Catalog = everything): Set
     dark: slot("dark"),
     added,
     favorites: [...new Set(favorites.filter((id): id is string => typeof id === "string"))],
+    ...(saved.seen != null && { seen: saved.seen }),
+    ...(saved.apart === true && { apart: true as const }),
   };
 }

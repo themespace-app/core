@@ -18,17 +18,19 @@ export type Scheme = {
   palette: Record<string, string>;
 };
 
-/** The scheme's own quiet colour, moved toward the text until it can be read. */
-function readable(color: string, background: string, text: string) {
+/** The scheme's own colour, moved toward the text until it can be read. */
+function readable(color: string, background: string, text: string, much = 4.5) {
   for (let step = 0; step <= 1; step += 0.05) {
     const next = mix(color, text, step);
-    if (contrast(next, background) >= 4.5) return next;
+    if (contrast(next, background) >= much) return next;
   }
   return text;
 }
 
 /** The scheme's panel colour, moved toward the page until text on it can be read. */
 function panel(color: string, background: string, text: string, quiet: string) {
+  // Some schemes have a terminal's red or green here, which isn't a shade of the page.
+  if (contrast(color, background) >= 3.5) color = mix(background, text, 0.06);
   for (let step = 0; step < 1; step += 0.05) {
     const next = mix(color, background, step);
     if (contrast(text, next) >= 4.5 && contrast(quiet, next) >= 3) return next;
@@ -36,16 +38,29 @@ function panel(color: string, background: string, text: string, quiet: string) {
   return background;
 }
 
-function paletteFrom(scheme: Scheme): Palette | null {
-  const base = (key: string) => {
+function paletteFrom(
+  scheme: Scheme,
+  original: Record<string, string> = {},
+): Palette | null {
+  const own = (key: string) => {
     const color = scheme.palette[`base0${key}`];
     return (color.startsWith("#") ? color : `#${color}`).toLowerCase();
   };
+  if (!["5", "6", "7"].some((key) => contrast(own(key), own("0")) >= 4.5))
+    return null;
+  const base = (key: string) => original[`base0${key}`] ?? own(key);
   const background = base("0");
-  const foreground = ["5", "6", "7"]
-    .map(base)
-    .find((c) => contrast(c, background) >= 4.5);
-  if (!foreground) return null;
+  const text = base("5");
+  const foreground =
+    contrast(text, background) >= 4.5
+      ? text
+      : // A little past readable, so panels and quieter text still differ from it.
+        readable(
+          text,
+          background,
+          scheme.variant === "dark" ? "#ffffff" : "#000000",
+          5.5,
+        );
   const muted = readable(base("4"), background, foreground);
   return {
     background,
@@ -86,7 +101,11 @@ const plain = (name: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-export function catalogFrom(schemes: Scheme[]) {
+/** `originals` has what a scheme gets wrong about the theme it copies, by its slug. */
+export function catalogFrom(
+  schemes: Scheme[],
+  originals: Record<string, Record<string, string>> = {},
+) {
   const left: Record<string, string[]> = {
     "already a starter": [],
     "text too faint": [],
@@ -109,7 +128,7 @@ export function catalogFrom(schemes: Scheme[]) {
     }
     const modes: Theme["modes"] = {};
     for (const scheme of group) {
-      const palette = paletteFrom(scheme);
+      const palette = paletteFrom(scheme, originals[scheme.slug]);
       if (palette) modes[scheme.variant] = palette;
       else left["text too faint"].push(scheme.slug);
     }

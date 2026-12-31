@@ -34,6 +34,88 @@ pub fn show_code(code: &str) -> String {
     }
 }
 
+/// The letters in a code from someone's account.
+const LONGEST: usize = 8;
+
+/// What the fields for codes hold after someone typed or pasted in one of them, and where
+/// that one's caret goes, counted in characters. It's more than one field for a list of
+/// codes or links.
+///
+/// Codes are in capitals and get their dash by themselves, and a field takes no more than
+/// eight letters; links stay as they are. Shipped themes' five letters have no dash, so it
+/// comes with the sixth.
+pub fn write_codes(text: &str, caret: usize) -> (Vec<String>, usize) {
+    if text.trim_start().starts_with(['{', '[']) {
+        return (vec![text.to_owned()], caret);
+    }
+    let between = |c: char| c.is_whitespace() || c == ',';
+    let parts: Vec<_> = text.split(between).filter(|p| !p.is_empty()).collect();
+    // One code can be typed with a space in it.
+    let is_whole = |part: &&str| is_link(part) || part.replace('-', "").len() >= 5;
+    if parts.len() > 1 && (text.contains([',', '\n']) || parts.iter().all(is_whole)) {
+        let each = parts.iter().map(|part| write_code(part, usize::MAX).0);
+        return (each.collect(), 0);
+    }
+    let (start, end): (String, String) = (
+        text.chars().take(caret).filter(|c| !between(*c)).collect(),
+        text.chars().skip(caret).filter(|c| !between(*c)).collect(),
+    );
+    let caret = match end.is_empty() {
+        true => usize::MAX,
+        false => start.chars().count(),
+    };
+    let (code, caret) = write_code(&(start + &end), caret);
+    (vec![code], caret)
+}
+
+fn is_link(text: &str) -> bool {
+    text.contains([':', '/', '.', '#', '?'])
+}
+
+fn write_code(text: &str, caret: usize) -> (String, usize) {
+    // How many letters are before the caret, which stays after the same ones.
+    let mut before = text.chars().take(caret).filter(|c| *c != '-').count();
+    let written = if is_link(text) {
+        let at = text.find([':', '/', '.', '#', '?']).unwrap_or_default();
+        // The start of a link looked like a code until now.
+        let (start, rest) = text.split_at(at);
+        match start.chars().any(|c| c.is_ascii_lowercase()) {
+            true => text.to_owned(),
+            false => start.replace('-', "").to_ascii_lowercase() + rest,
+        }
+    } else {
+        let mut letters: Vec<char> = text.chars().filter(|c| *c != '-').collect();
+        // The ones just typed are the ones there's no room for.
+        let extra = letters.len().saturating_sub(LONGEST).min(before);
+        letters.drain(before - extra..before);
+        before -= extra;
+        letters.truncate(LONGEST);
+        let has_dash = letters.len() >= 4 && text.chars().position(|c| c == '-') == Some(4);
+        if has_dash || letters.len() >= 6 {
+            letters.insert(4, '-');
+        }
+        letters.iter().collect::<String>().to_ascii_uppercase()
+    };
+    if written == text {
+        return (written, caret.min(text.chars().count()));
+    }
+    let end = written.chars().count();
+    let place = written.chars().take_while(|c| {
+        let more = before > 0;
+        before -= usize::from(more && *c != '-');
+        more
+    });
+    let place = place.count();
+    (
+        written,
+        if caret >= text.chars().count() {
+            end
+        } else {
+            place
+        },
+    )
+}
+
 impl Theme {
     /// Whether its name or author holds every word of a search.
     pub fn matches(&self, query: &str) -> bool {

@@ -511,7 +511,8 @@
 }
 
 /* Interface */
-.tsp-interface {
+.tsp-interface,
+.tsp-hub {
   overflow: hidden;
   border: 1px solid var(--ts-border);
   border-radius: var(--tsp-round);
@@ -543,6 +544,29 @@
 }
 .tsp-interface[open] > summary > .tsp-icon {
   rotate: 90deg;
+}
+.tsp-hub > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px 16px;
+}
+.tsp-hub > div + div {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--ts-border);
+}
+.tsp-hub > div > :first-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.tsp-hub > div + div > :first-child {
+  flex-basis: 200px;
+}
+.tsp-hub .tsp-button {
+  flex: none;
 }
 .tsp-slider {
   display: grid;
@@ -650,7 +674,8 @@
   min-height: 0;
 }
 /* Room for the outlines at its edges, which scrolling would cut off. */
-.tsp-dialog :is(.tsp-list, .tsp-fields) {
+.tsp-dialog .tsp-list,
+.tsp-dialog .tsp-importing > .tsp-fields {
   margin: -4px -14px 0;
   padding: 4px 14px;
   overflow-y: auto;
@@ -756,15 +781,44 @@
 .tsp-empty strong {
   color: var(--ts-foreground);
 }
+/* One size, whatever is in it, so the window stays where it is. */
 .tsp-importing {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  height: 340px;
 }
-.tsp-fields {
+.tsp-importing > * {
+  flex: none;
+}
+/* Room for the outlines at its edges, which scrolling would cut off. */
+.tsp-importing > .tsp-fields {
   display: grid;
-  gap: 10px;
+  flex: 1;
   align-content: start;
+  min-height: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.tsp-fields .tsp-entry {
+  scroll-margin: 4px;
+}
+.tsp-fields > :is(.tsp-drop, .tsp-found) {
+  align-content: center;
+  justify-content: center;
+  min-height: 100%;
+}
+.tsp-fields:has(> :is(.tsp-drop, .tsp-found)) {
+  align-content: stretch;
+}
+.tsp-fields > .tsp-drop {
+  flex-direction: column;
+  text-align: center;
+}
+.tsp-apart {
+  flex: 1;
 }
 .tsp-field {
   display: grid;
@@ -774,19 +828,24 @@
 .tsp-field > .tsp-input {
   font-weight: 400;
 }
-.tsp-or {
+.tsp-entries {
+  display: grid;
+  gap: 8px;
+}
+.tsp-entry {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: var(--ts-muted);
-  font-size: 0.8em;
+  gap: 4px;
 }
-.tsp-or::before,
-.tsp-or::after {
+.tsp-entry > .tsp-input {
   flex: 1;
-  height: 1px;
-  background: var(--ts-border);
-  content: "";
+  min-width: 0;
+}
+.tsp-drop {
+  flex-direction: column;
+  justify-content: center;
+  min-height: 218px;
+  text-align: center;
 }
 .tsp-drop {
   display: flex;
@@ -1327,6 +1386,12 @@
   }
 }
 @container (max-width: 380px) {
+  .tsp-word {
+    display: none;
+  }
+  .tsp-importing > .tsp-end {
+    column-gap: 4px;
+  }
   /* One row, down to the narrowest phones. */
   .tsp-tabs {
     gap: 2px;

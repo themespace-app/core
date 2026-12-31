@@ -31,8 +31,8 @@ fn panel(window: &mut Window, cx: &mut App) -> Entity<AppearancePanel> {
 ```
 
 The panel shows the catalogue's first six themes and the ones someone added or is
-using. "Add theme" opens the rest, and "Import" there takes themes' codes or links,
-files or pasted JSON. The app wears one from JSON at once, a code or link shows the
+using. "Add theme" opens the rest, and "Import" there has a tab each for
+codes or links, files, and pasted JSON, and takes several of each. The app wears one from JSON at once, a code or link shows the
 theme first, and several show as a list to tick. Nothing is saved until someone presses
 **Keep** or **Add**. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.
@@ -115,18 +115,18 @@ In a GPUI app on the web, `online` waits for each answer on the page's only thre
 the page stops for that moment. The sign-in is kept in the page's storage. The
 `inspect` feature doesn't build for the web.
 
-## Sharing with other apps
+## ThemeSpace Hub
 
-On Linux, people can share the themes they make or add with their other apps that use
-ThemeSpace, under **Other apps**. They can also group apps, which then change theme
-together. It's off until they turn it on in each app, and it works offline: the themes
-are in a folder of their own on the computer (`$XDG_DATA_HOME/themespace`).
+On Linux, an app is part of the hub from the start: the themes people make or add in it are in
+their other apps that use ThemeSpace too, and from the hub they can change its theme, alone or
+together with others. Nothing leaves the computer (it's in `$XDG_DATA_HOME/themespace`), and the
+hub itself doesn't have to be there. The panel has one row for it, where people turn it off or
+open the hub. Set `hub` to `None` to leave it out of your app.
 
 The panel does this by itself, on any page, for as long as it exists. So make it when
 your app starts, keep it, and save on every `Changed`. Those also come when another app
 changed something. A theme someone tries from ThemeSpace's hub shows without a save, until
-they accept it there. Set `app_name` to what people call your app, and `hub` to `None` to
-leave sharing out.
+they accept it there. Set `app_name` to what people call your app.
 
 Most themes are from
 [Tinted Theming](https://github.com/tinted-theming/schemes), and the layout

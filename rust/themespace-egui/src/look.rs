@@ -294,6 +294,18 @@ pub(crate) fn words(ui: &Ui, rect: Rect, first: RichText, second: Option<&str>) 
     }
 }
 
+/// A field's edge, around the part of it that's in view.
+pub(crate) fn edge(ui: &Ui, rect: Rect, has_focus: bool) {
+    let visuals = ui.visuals();
+    let edge = match has_focus {
+        true => visuals.selection.stroke,
+        false => visuals.widgets.inactive.bg_stroke,
+    };
+    let corner = visuals.widgets.inactive.corner_radius;
+    ui.painter()
+        .rect_stroke(rect, corner, edge, StrokeKind::Inside);
+}
+
 /// Marks a field whose text didn't work.
 pub(crate) fn wrong(ui: &Ui, field: &Response) {
     let corner = ui.visuals().widgets.inactive.corner_radius;
@@ -305,24 +317,7 @@ pub(crate) fn wrong(ui: &Ui, field: &Response) {
 /// A quiet outline around things that belong together.
 pub(crate) fn card(ui: &Ui) -> Frame {
     Frame::new()
-        .fill(raised(ui, 0.02))
+        .fill(raised(ui, 0.0245))
         .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
         .corner_radius(corner(ui))
-}
-
-/// A line with words in the middle of it.
-pub(crate) fn divider(ui: &mut Ui, text: &str) {
-    let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 18.0), Sense::hover());
-    let size = TextStyle::Body.resolve(ui.style()).size * 0.82;
-    let words = egui::WidgetText::from(RichText::new(text).size(size).weak());
-    let words = words.into_galley(ui, None, width, TextStyle::Body);
-    let gap = words.size().x / 2.0 + 14.0;
-    let line = ui.visuals().widgets.noninteractive.bg_stroke;
-    let (middle, y) = (rect.center(), rect.center().y);
-    ui.painter().hline(rect.left()..=middle.x - gap, y, line);
-    ui.painter().hline(middle.x + gap..=rect.right(), y, line);
-    let color = ui.visuals().weak_text_color();
-    ui.painter()
-        .galley(middle - words.size() / 2.0, words, color);
 }

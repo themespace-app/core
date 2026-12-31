@@ -225,8 +225,29 @@ impl App {
             .unwrap();
         cx.run_until_parked();
     }
+    /// All of what the field with the keyboard holds.
+    #[cfg(feature = "online")]
+    fn copied(&self, cx: &mut TestAppContext) -> String {
+        self.press("secondary-a", cx);
+        self.press("secondary-c", cx);
+        cx.read_from_clipboard().unwrap().text().unwrap()
+    }
+
+    /// A letter at a time, where the keyboard is.
+    #[cfg(feature = "online")]
+    fn type_text(&self, text: &str, cx: &mut TestAppContext) {
+        cx.simulate_input(self.window, text);
+        cx.run_until_parked();
+    }
+
     /// Replaces what a field holds.
     fn fill(&self, label: &str, text: &str, cx: &mut TestAppContext) {
+        // Each way to import has a page of its own.
+        for (start, way) in [("Theme codes", "Codes"), ("Theme JSON", "JSON")] {
+            if label.starts_with(start) && !self.shows(label, cx) && self.shows(way, cx) {
+                self.click(way, cx);
+            }
+        }
         self.click(label, cx);
         self.press("secondary-a", cx);
         self.press("backspace", cx);
@@ -437,6 +458,7 @@ fn every_theme_made_here_goes_out_and_comes_back_in_one_file(cx: &mut TestAppCon
     app.click("Export or import themes", cx);
     // The same page as from "Add theme", not a file window.
     app.click("Import themes", cx);
+    app.click("Files", cx);
     app.click("Choose files", cx);
     let kept = file.clone();
     cx.simulate_path_prompt_response(move |_| Some(vec![kept]));
@@ -463,6 +485,7 @@ fn a_theme_file_can_be_chosen(cx: &mut TestAppContext) {
     let file = temp_file("theme.json");
     std::fs::write(&file, [0xff, 0xfe, 0x00]).unwrap();
     let choose = |cx: &mut TestAppContext| {
+        app.click("Files", cx);
         app.click("Choose files", cx);
         let kept = file.clone();
         cx.simulate_path_prompt_response(move |_| Some(vec![kept]));
@@ -497,6 +520,7 @@ fn many_files_show_first_to_choose_from(cx: &mut TestAppContext) {
             file
         })
         .collect();
+    app.click("Files", cx);
     app.click("Choose files", cx);
     let chosen = files.clone();
     cx.simulate_path_prompt_response(move |_| Some(chosen));
@@ -1123,6 +1147,7 @@ mod online {
             ("/api/codes/BBBBBBBD", false),
             ("/api/codes/BBBBBBBC", true),
             ("/api/codes/BBBBBBBC", true),
+            ("/api/codes/BBBBBBBC", true),
         ]);
         let app = open(Mode::Dark, cx);
         connect(&app, address, cx);
@@ -1131,13 +1156,53 @@ mod online {
         app.fill("Theme codes or links", "BBBB-BBBD", cx);
         app.press("enter", cx);
         assert!(app.shows("No shared theme has the code BBBB-BBBD.", cx));
-        // A list that's pasted has a line for each.
+        // A list that's pasted gets a field for each.
         let nord = cx.update(|cx| settings(cx).code("nord").unwrap().to_owned());
         let list = format!("bbbb-bbbc\n{nord}\n");
         app.fill("Theme codes or links", &list, cx);
+        assert_eq!(app.copied(cx), nord, "the last one has the keyboard");
         app.press("enter", cx);
         assert!(app.shows("All 2 themes", cx));
         app.click("Choose another", cx);
+        app.click("Remove code 2", cx);
+        // A field for each, typed without capitals or a dash.
+        app.fill("Theme codes or links", "", cx);
+        assert!(app.disabled("Add another code", cx));
+        // It stops at eight.
+        app.type_text("bbbbbbbcdf", cx);
+        assert_eq!(app.copied(cx), "BBBB-BBBC");
+        // The caret stays where they type.
+        for (typed, shown) in [("cd", "CDBB-BBBC"), ("bb", "BBBB-BBBC")] {
+            app.press("home", cx);
+            app.press("delete", cx);
+            app.press("delete", cx);
+            for letter in typed.chars() {
+                app.type_text(&letter.to_string(), cx);
+            }
+            assert_eq!(app.copied(cx), shown);
+        }
+        app.click("Add another code", cx);
+        app.type_text(&nord.to_lowercase(), cx);
+        app.click("Add another code", cx);
+        app.click("Remove code 3", cx);
+        let named = |name: &str| {
+            let mut theme = shipped("nord").clone();
+            theme.id = name.to_lowercase();
+            theme.name = name.to_owned();
+            theme.to_json()
+        };
+        app.click("Import", cx);
+        assert!(app.shows("All 2 themes", cx));
+        app.click("Choose another", cx);
+        app.fill("Theme JSON", &named("Alder"), cx);
+        app.click("Add another JSON", cx);
+        cx.write_to_clipboard(ClipboardItem::new_string(named("Birch")));
+        app.press("secondary-v", cx);
+        app.click("Import", cx);
+        assert!(app.shows("All 2 themes", cx));
+        app.click("Close", cx);
+        app.click("Add theme", cx);
+        app.click("Import", cx);
         app.fill("Theme codes or links", "bbbb-bbbc", cx);
         app.press("enter", cx);
         assert!(app.shows("Try it", cx));
@@ -1540,6 +1605,21 @@ impl Elsewhere {
             settings,
         }
     }
+    /// Puts the app in one group with this one, as the hub does.
+    fn group(&mut self) {
+        let board = self.hub.board().unwrap();
+        let app = |paint: bool| {
+            let mut all = board.apps.iter();
+            let found = all.find(|app| (app.name == "Paint") == paint);
+            found.unwrap().program.clone()
+        };
+        let change = Change::Group {
+            app: app(false),
+            with: app(true),
+        };
+        self.hub.change(&mut self.settings, &change).unwrap();
+    }
+
     fn sync(&mut self) {
         self.hub.sync(&mut self.settings).unwrap();
     }
@@ -1548,6 +1628,9 @@ impl Elsewhere {
             panel.hub = Some(self.folder.clone());
             cx.notify();
         });
+        // An app sets that before the panel first looks.
+        alter(cx, |_| {});
+        cx.run_until_parked();
     }
 }
 
@@ -1581,22 +1664,18 @@ fn alter(cx: &mut TestAppContext, edit: impl FnOnce(&mut Settings)) {
 }
 
 #[gpui_kit::test]
-fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
+fn an_app_shares_its_themes_until_someone_turns_it_off(cx: &mut TestAppContext) {
     let mut other = Elsewhere::new("share");
     other.settings.insert(called("nord", "Theirs"), None);
     other.sync();
     let app = open(Mode::Dark, cx);
-    assert!(!app.shows("Other apps", cx), "without a folder");
+    assert!(!app.shows("ThemeSpace Hub", cx), "without a folder");
+    let saves = app.saves.get();
     other.meet(&app, cx);
+    assert_eq!(app.saves.get(), saves + 1, "it asks to save");
     alter(cx, |s| {
         s.insert(called("nord", "Mine"), None);
     });
-    app.click("Other apps", cx);
-    assert!(!app.shows("Group with Paint", cx));
-    cx.update(|cx| assert!(settings(cx).find("theirs").is_none()));
-    let saves = app.saves.get();
-    app.click("Share themes", cx);
-    assert_eq!(app.saves.get(), saves + 1, "it asks to save");
     cx.update(|cx| assert!(settings(cx).find("theirs").is_some()));
     other.sync();
     assert!(other.settings.find("mine").is_some());
@@ -1608,12 +1687,15 @@ fn an_app_shares_its_themes_once_someone_turns_it_on(cx: &mut TestAppContext) {
     assert!(other.settings.find("my-theme").is_some());
     other.settings.remove("mine");
     other.sync();
+    let saves = app.saves.get();
     wait(cx);
     cx.update(|cx| assert!(settings(cx).find("mine").is_none()));
+    assert!(app.saves.get() > saves, "what another app did is saved too");
 
-    app.click("Share themes", cx);
+    app.click("ThemeSpace Hub", cx);
+    wait(cx);
     cx.update(|cx| {
-        assert!(!settings(cx).is_shared());
+        assert!(!settings(cx).is_shared(), "and it stays off");
         assert!(settings(cx).find("theirs").is_some());
     });
     other.sync();
@@ -1625,8 +1707,6 @@ fn a_change_that_waits_in_the_hub_is_worn_and_not_saved(cx: &mut TestAppContext)
     let mut other = Elsewhere::new("waiting");
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("Other apps", cx);
-    app.click("Share themes", cx);
     let own = cx.update(|cx| cx.theme().background);
     let (before, saves) = (cx.update(|cx| settings(cx).clone()), app.saves.get());
     let board = other.hub.board().unwrap();
@@ -1679,12 +1759,11 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppConte
     other.sync();
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("Other apps", cx);
-    app.click("Share themes", cx);
     cx.update(|cx| assert_ne!(cx.theme().background, background("dracula", Dark)));
-    app.click("Group with Paint", cx);
+    other.group();
+    wait(cx);
     cx.update(|cx| assert_eq!(cx.theme().background, background("dracula", Dark)));
-    assert!(app.shows("Leave group", cx));
+    cx.update(|cx| assert!(settings(cx).is_grouped()));
     other.sync();
     assert!(other.settings.is_grouped());
 
@@ -1720,14 +1799,14 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page(cx: &mut TestAppConte
     let why =
         "This app and its group changed theme while apart. It kept its own, and left the group.";
     assert!(app.shows(why, cx));
-    app.click("Group with Paint", cx);
+    other.group();
+    wait(cx);
     cx.update(|cx| assert_eq!(settings(cx).theme(Dark).id, "nord"));
-    app.click("Leave group", cx);
+    app.click("ThemeSpace Hub", cx);
     cx.update(|cx| {
         assert!(!settings(cx).is_grouped());
         assert_eq!(settings(cx).theme(Dark).id, "nord");
     });
-    assert!(app.shows("Group with Paint", cx));
 }
 
 #[gpui_kit::test]
@@ -1760,10 +1839,6 @@ fn settle(answer: &str, kept: &str, cx: &mut TestAppContext) {
     other.sync();
     let app = open(Mode::Dark, cx);
     other.meet(&app, cx);
-    app.click("Other apps", cx);
-    app.click("Share themes", cx);
-    app.click("Other apps", cx);
-    assert!(!app.shows("Share themes", cx));
     let change = |settings: &mut Settings, description: &str| {
         let mut theme = settings.find("rose").unwrap().clone();
         theme.description = description.to_owned();
@@ -1772,7 +1847,6 @@ fn settle(answer: &str, kept: &str, cx: &mut TestAppContext) {
     change(&mut other.settings, "theirs");
     other.sync();
     alter(cx, |s| change(s, "mine"));
-    // It opens by itself to ask.
     app.click(answer, cx);
     other.sync();
     assert_eq!(other.settings.find("rose").unwrap().description, kept);

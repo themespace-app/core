@@ -2,6 +2,6 @@
   "private": true,
   "type": "module",
   "main": "main.js",
-  "dependencies": { "@themespace/react": "file:../packs/js.tgz", "react": "19.3.1", "react-dom": "19.3.1" },
+  "dependencies": { "@themespace/electron": "file:../packs/electron.tgz", "@themespace/react": "file:../packs/js.tgz", "react": "19.3.1", "react-dom": "19.3.1" },
   "devDependencies": { "@vitejs/plugin-react": "6.4.0", "electron": "45.8.3", "vite": "8.4.6" }
 }

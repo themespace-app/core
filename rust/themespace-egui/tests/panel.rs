@@ -103,6 +103,13 @@ fn says(h: &Harness<'_, App>, label: &str) -> bool {
 }
 
 fn type_in(h: &mut Harness<'_, App>, label: &str, text: &str) {
+    // Each way to import has a page of its own.
+    for (start, way) in [("Theme codes", "Codes"), ("Theme JSON", "JSON")] {
+        if label.starts_with(start) && !says(h, label) && says(h, way) {
+            press(h, way);
+            h.run_steps(3);
+        }
+    }
     h.get_by_label(label).focus();
     h.run();
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
@@ -394,6 +401,13 @@ fn tells(h: &Harness<'_, App>, part: &str) -> bool {
     h.query_all_by_label_contains(part).next().is_some()
 }
 
+/// Presses the switch, which has the same name as its row.
+fn turn_hub(h: &mut Harness<'_, App>) {
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "ThemeSpace Hub")
+        .click();
+    h.run();
+}
+
 /// A folder to share through, and another app in it.
 struct Elsewhere {
     folder: std::path::PathBuf,
@@ -417,6 +431,21 @@ impl Elsewhere {
         }
     }
 
+    /// Puts the app in one group with this one, as the hub does.
+    fn group(&mut self) {
+        let board = self.hub.board().unwrap();
+        let app = |paint: bool| {
+            let mut all = board.apps.iter();
+            let found = all.find(|app| (app.name == "Paint") == paint);
+            found.unwrap().program.clone()
+        };
+        let change = Change::Group {
+            app: app(false),
+            with: app(true),
+        };
+        self.hub.change(&mut self.settings, &change).unwrap();
+    }
+
     fn sync(&mut self) {
         self.hub.sync(&mut self.settings).unwrap();
     }
@@ -429,23 +458,22 @@ impl Drop for Elsewhere {
 }
 
 #[test]
-fn an_app_shares_its_themes_once_someone_turns_it_on() {
+fn an_app_shares_its_themes_until_someone_turns_it_off() {
     let mut other = Elsewhere::new("share");
     other.settings.insert(named("nord", "Theirs"), None);
     other.sync();
     let mut h = harness(Mode::Dark, 1400.0);
-    assert!(h.query_by_label("Other apps").is_none(), "without a folder");
+    assert!(
+        h.query_by_label("ThemeSpace Hub").is_none(),
+        "without a folder"
+    );
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().settings.insert(named("nord", "Mine"), None);
-    h.run();
-    click(&mut h, "Other apps");
-    assert!(h.query_by_label("Group with Paint").is_none());
-    assert!(h.state().settings.find("theirs").is_none());
     let saves = h.state().saves;
-    click(&mut h, "Share themes");
+    h.run();
     assert_eq!(h.state().saves, saves + 1, "it asks to save");
     assert!(h.state().settings.find("theirs").is_some());
-    assert!(says(&h, "Sharing themes with Paint"));
+    assert!(says(&h, "Your themes, also in Paint"));
     other.sync();
     assert!(other.settings.find("mine").is_some());
 
@@ -459,8 +487,9 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     h.run();
     assert!(h.state().settings.find("mine").is_none());
 
-    click(&mut h, "Share themes");
-    assert!(!h.state().settings.is_shared());
+    turn_hub(&mut h);
+    h.run();
+    assert!(!h.state().settings.is_shared(), "and it stays off");
     assert!(h.state().settings.find("theirs").is_some());
     other.sync();
     assert!(other.hub.places().is_empty());
@@ -523,8 +552,6 @@ fn a_change_that_waits_in_the_hub_is_worn_and_not_saved() {
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().floats = true;
     h.run();
-    click(&mut h, "Other apps");
-    click(&mut h, "Share themes");
     let own = fill(&h);
     let (before, saves) = (h.state().settings.clone(), h.state().saves);
     let board = other.hub.board().unwrap();
@@ -578,10 +605,9 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page() {
     h.state_mut().panel.hub = Some(other.folder.clone());
     h.state_mut().floats = true;
     h.run();
-    click(&mut h, "Other apps");
-    click(&mut h, "Share themes");
     assert_ne!(fill(&h), background(shipped("dracula"), Dark));
-    click(&mut h, "Group with Paint");
+    other.group();
+    h.run();
     assert_eq!(fill(&h), background(shipped("dracula"), Dark));
     assert!(says(&h, "Grouped with Paint"));
     other.sync();
@@ -624,12 +650,12 @@ fn a_grouped_app_changes_theme_with_the_others_on_any_page() {
     assert!(!h.state().settings.is_grouped());
     assert_eq!(h.state().settings.theme(Dark).id, "gruvbox");
     assert!(tells(&h, "left the group"));
-    click(&mut h, "Group with Paint");
+    other.group();
+    h.run();
     assert_eq!(h.state().settings.theme(Dark).id, "nord");
-    click(&mut h, "Leave group");
+    turn_hub(&mut h);
     assert!(!h.state().settings.is_grouped());
     assert_eq!(h.state().settings.theme(Dark).id, "nord");
-    assert!(says(&h, "Sharing themes with Paint"));
 }
 
 #[test]
@@ -641,9 +667,6 @@ fn a_theme_changed_in_two_apps_asks_which_to_keep() {
         let mut h = harness(Mode::Dark, 1400.0);
         h.state_mut().panel.hub = Some(other.folder.clone());
         h.run();
-        click(&mut h, "Other apps");
-        click(&mut h, "Share themes");
-        click(&mut h, "Other apps");
         let change = |settings: &mut Settings, description: &str| {
             let mut theme = settings.find("rose").unwrap().clone();
             theme.description = description.to_owned();
@@ -1293,11 +1316,68 @@ mod online {
             wait_for(&mut h, then);
         };
         add("BBBB-BBBD", "No shared theme has the code BBBB-BBBD.");
-        // A list that's pasted has a line for each.
+        // A list that's pasted gets a field for each.
         let nord = Settings::default().code("nord").unwrap().to_owned();
         add(&format!("bbbb-bbbc\n{nord}\n"), "All 2 themes");
         press(&mut h, "Choose another");
         h.run_steps(2);
+        let value = |h: &Harness<'_, App>, label: &str| h.get_by_label(label).value();
+        assert_eq!(value(&h, "Theme codes or links 2"), Some(nord.clone()));
+        press(&mut h, "Remove code 2");
+        h.run_steps(2);
+        // A field for each, typed without capitals or a dash.
+        type_in(&mut h, "Theme codes or links", "");
+        let more = h.get_by_label("Add another code");
+        assert!(more.accesskit_node().is_disabled());
+        let letters = |h: &mut Harness<'_, App>, text: &str| {
+            for letter in text.chars() {
+                h.event(egui::Event::Text(letter.into()));
+                h.run_steps(2);
+            }
+        };
+        h.get_by_label("Theme codes or links").focus();
+        h.run_steps(2);
+        // It stops at eight.
+        letters(&mut h, "bbbbbbbcdf");
+        let shown = Some("BBBB-BBBC".to_owned());
+        assert_eq!(value(&h, "Theme codes or links"), shown);
+        // The caret stays where they type.
+        h.key_press(egui::Key::Home);
+        h.run_steps(2);
+        h.key_press(egui::Key::Delete);
+        h.run_steps(2);
+        letters(&mut h, "b");
+        assert_eq!(value(&h, "Theme codes or links"), shown);
+        press(&mut h, "Add another code");
+        h.run_steps(3);
+        letters(&mut h, &nord.to_lowercase());
+        assert_eq!(value(&h, "Theme codes or links 2"), Some(nord.clone()));
+        press(&mut h, "Add another code");
+        h.run_steps(3);
+        press(&mut h, "Remove code 3");
+        h.run_steps(3);
+        press(&mut h, "Import");
+        wait_for(&mut h, "All 2 themes");
+        press(&mut h, "Choose another");
+        h.run_steps(3);
+        type_in(&mut h, "Theme JSON", &named("nord", "Alder").to_json());
+        press(&mut h, "Add another JSON");
+        h.run_steps(3);
+        h.event(egui::Event::Paste(named("nord", "Birch").to_json()));
+        h.run_steps(3);
+        if let Ok(dir) = std::env::var("SHOTS") {
+            h.render()
+                .unwrap()
+                .save(format!("{dir}/egui-fields.png"))
+                .unwrap();
+        }
+        press(&mut h, "Import");
+        wait_for(&mut h, "All 2 themes");
+        press(&mut h, "Close");
+        h.run_steps(3);
+        press(&mut h, "Add theme");
+        press(&mut h, "Import");
+        h.run_steps(3);
         let mut add = |code: &str, then: &str| {
             type_in(&mut h, "Theme codes or links", code);
             press(&mut h, "Import");
@@ -1314,6 +1394,7 @@ mod online {
             *asked.lock().unwrap(),
             [
                 "/api/codes/BBBBBBBD",
+                "/api/codes/BBBBBBBC",
                 "/api/codes/BBBBBBBC",
                 "/api/codes/BBBBBBBC"
             ]
@@ -1667,12 +1748,13 @@ fn pictures() {
         other.sync();
         h.state_mut().panel.hub = Some(other.folder.clone());
         h.run();
-        click(&mut h, "Other apps");
-        save(&mut h, &format!("{name}-other-apps-off"));
-        click(&mut h, "Share themes");
-        save(&mut h, &format!("{name}-other-apps"));
-        click(&mut h, "Group with Paint");
-        save(&mut h, &format!("{name}-other-apps-grouped"));
+        save(&mut h, &format!("{name}-hub"));
+        turn_hub(&mut h);
+        save(&mut h, &format!("{name}-hub-off"));
+        turn_hub(&mut h);
+        other.group();
+        h.run();
+        save(&mut h, &format!("{name}-hub-grouped"));
         for (settings, text) in [
             (&mut other.settings, "theirs"),
             (&mut h.state_mut().settings, "mine"),
@@ -1683,11 +1765,10 @@ fn pictures() {
         }
         other.sync();
         h.run();
-        save(&mut h, &format!("{name}-other-apps-clash"));
+        save(&mut h, &format!("{name}-hub-clash"));
         click(&mut h, "Use the other app's");
         h.state_mut().settings.remove("rose");
-        click(&mut h, "Share themes");
-        click(&mut h, "Other apps");
+        turn_hub(&mut h);
         h.state_mut().panel.hub = None;
         h.run();
         click(&mut h, "Share Orchid");
@@ -1723,6 +1804,12 @@ fn pictures() {
         click(&mut h, "All");
         click(&mut h, "Import");
         save(&mut h, &format!("{name}-import"));
+        if cfg!(feature = "files") {
+            click(&mut h, "Files");
+            save(&mut h, &format!("{name}-import-files"));
+        }
+        click(&mut h, "JSON");
+        save(&mut h, &format!("{name}-import-json"));
         type_in(&mut h, "Theme codes or links", "hello");
         click(&mut h, "Import");
         save(&mut h, &format!("{name}-wrong"));

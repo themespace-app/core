@@ -129,6 +129,26 @@ This keeps a token in `localStorage` until they sign out. It can read their save
 fonts and name, but change nothing. Any script on your pages could read it, so don't turn
 on `online` where you run scripts you don't trust.
 
+## In a desktop app
+
+An Electron or Tauri app can be part of ThemeSpace Hub, as apps with the
+[Rust panels](../rust) are: the themes people make or add in it are in their other apps too, and
+from the hub they can change its theme. A page can't reach other apps by itself, so the
+program around it needs one line, from [`@themespace/electron`](../frameworks/electron) or
+[`tauri-plugin-themespace`](../rust/tauri-plugin-themespace). The panel then has a row for the
+hub, on until someone turns it off. It works on Linux so far.
+
+To leave it out of your app:
+
+```tsx
+<ThemeSpaceProvider hub={false}>
+```
+
+Do that too if your panel has `library={false}` or `themes={false}`: the row to turn it off is
+only there with both.
+
+On a website there's no hub, and no row.
+
 ## Working on it
 
 Theme rules live in [`lib`](../lib) and are bundled in. `npm run check` builds, then

@@ -106,7 +106,10 @@ impl AppearancePanel {
         };
         match browser.found.len() {
             0 => {}
-            1 => return self.found(ui, settings, colors),
+            1 => {
+                let height = left(ui);
+                return self.found(ui, settings, colors, height);
+            }
             _ => {
                 let height = left(ui);
                 return self.several(ui, settings, colors, height);

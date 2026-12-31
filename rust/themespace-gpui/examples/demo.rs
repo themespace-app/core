@@ -6,15 +6,17 @@
 //! that sign-in apart from your real one.
 use gpui_kit::{
     App, AppContext as _, Bounds, Context, Entity, Global, IntoElement, ParentElement as _, Render,
-    Styled as _, Window, WindowBounds, WindowOptions,
+    Styled as _, TitlebarOptions, Window, WindowBounds, WindowOptions,
     component::{
-        ActiveTheme as _, IconName, Root,
+        ActiveTheme as _, IconName, Root, TitleBar,
         group_box::GroupBoxVariant,
         setting::{SelectIndex, SettingField, SettingGroup, SettingItem, SettingPage, Settings},
     },
     div, px, size,
 };
 use themespace_gpui::{AppearancePanel, apply, follow_system, themespace};
+
+const NAME: &str = "Notes for GPUI";
 
 /// The made-up settings, by name.
 #[derive(Default)]
@@ -57,22 +59,28 @@ impl Render for Demo {
                 .group(group)
         };
         div()
+            .flex()
+            .flex_col()
             .size_full()
             .bg(cx.theme().background)
             .child(editor)
+            // Some desktops, GNOME for one, leave the bar with minimize and close to the app.
+            .child(TitleBar::new().child(NAME))
             .child(
-                Settings::new("settings")
-                    .sidebar_width(px(220.))
-                    .with_group_variant(GroupBoxVariant::Outline)
-                    .default_selected_index(SelectIndex {
-                        page_ix: 2,
-                        group_ix: None,
-                    })
-                    .page(page("All notes", IconName::Inbox, notes))
-                    .page(page("General", IconName::Settings, general))
-                    .page(page("Appearance", IconName::Palette, appearance))
-                    .page(page("Notifications", IconName::Bell, notifications))
-                    .page(page("About", IconName::Info, about)),
+                div().flex_1().min_h_0().child(
+                    Settings::new("settings")
+                        .sidebar_width(px(220.))
+                        .with_group_variant(GroupBoxVariant::Outline)
+                        .default_selected_index(SelectIndex {
+                            page_ix: 2,
+                            group_ix: None,
+                        })
+                        .page(page("All notes", IconName::Inbox, notes))
+                        .page(page("General", IconName::Settings, general))
+                        .page(page("Appearance", IconName::Palette, appearance))
+                        .page(page("Notifications", IconName::Bell, notifications))
+                        .page(page("About", IconName::Info, about)),
+                ),
             )
     }
 }
@@ -104,13 +112,17 @@ fn main() {
                     size(px(1080.), px(780.)),
                     cx,
                 ))),
-                ..Default::default()
+                titlebar: Some(TitlebarOptions {
+                    title: Some(NAME.into()),
+                    ..TitleBar::title_bar_options()
+                }),
+                ..TitleBar::window_options()
             };
             cx.open_window(options, |window, cx| {
                 follow_system(window, cx);
                 let panel = cx.new(|cx| {
                     let mut panel = AppearancePanel::new(window, cx);
-                    panel.app_name = "Notes for GPUI".to_owned();
+                    panel.app_name = NAME.to_owned();
                     if let Ok(server) = std::env::var("THEMESPACE_SERVER") {
                         panel.server = server;
                         let file = std::env::temp_dir().join("themespace-demo-sign-in.json");

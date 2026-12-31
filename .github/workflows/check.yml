@@ -40,6 +40,21 @@ jobs:
       - run: bash frameworks/build.sh check
       - run: node frameworks/check.mjs next-16-app next-14-app vite-8-react-19 react-router-8 vite-vue-3 nuxt-4 sveltekit-3 angular-22-ssr vite-solid-1 plain-html htmx
 
+  # What connects Electron and Tauri apps to the hub. The apps themselves need a display.
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: cargo clippy --locked --manifest-path rust/tauri-plugin-themespace/Cargo.toml -- -D warnings
+      - run: cargo clippy --locked --manifest-path frameworks/electron/native/Cargo.toml -- -D warnings
+      - run: npm run build && node -e "require('./native/linux-x64.node').link('Notes').answer('{\"do\":\"look\"}').then(console.log)"
+        working-directory: frameworks/electron
+
   rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

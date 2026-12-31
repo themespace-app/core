@@ -47,14 +47,15 @@ in a browser, and `online::Login` is what comes of it. Each app
 signs in by itself and keeps it in its own file, `Login::file()` or one you name. Never put it in
 `Settings`.
 
-## Sharing with other apps
+## ThemeSpace Hub
 
 `hub::Hub` shares the themes someone made or added with their other apps on the
-computer, and keeps the apps in a group in the same theme. Only `share` starts that;
-call `sync` when `has_news` says another app changed something, and after changing the
-settings yourself. `waiting` is a theme to show for now, while someone decides in the hub
-whether to keep it: wear it, and don't save it. What the app last saw is part of `Settings`, so save them after each.
-It has been tried on Linux only, and `Hub::folder()` is `None` elsewhere.
+computer, and keeps the apps in a group in the same theme. `hub::Link` does that for
+an app of your own: call `hear` often, and after changing the settings yourself. It
+starts by itself until someone turns it off with `turn`. `waiting` is a theme to show
+for now, while someone decides in the hub whether to keep it: wear it, and don't save
+it. What the app last saw is part of `Settings`, so save them after each. It has been
+tried on Linux only, and `Hub::folder()` is `None` elsewhere.
 
 ## Where the themes come from
 

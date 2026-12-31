@@ -49,7 +49,7 @@ impl AppearancePanel {
             true => visuals.widgets.active.bg_stroke,
             false => visuals.widgets.noninteractive.bg_stroke,
         };
-        let fill = look::raised(ui, if lit { 0.05 } else { 0.02 });
+        let fill = look::raised(ui, if lit { 0.05 } else { 0.0385 });
         ui.painter()
             .rect(rect, look::corner(ui), fill, edge, StrokeKind::Inside);
         let has: Vec<Appearance> = [Appearance::Light, Appearance::Dark]
@@ -239,7 +239,7 @@ pub(super) fn collection(
         false => visuals.widgets.noninteractive.bg_stroke,
     };
     let lit = card.hovered() || card.has_focus();
-    let fill = look::raised(ui, if lit { 0.05 } else { 0.02 });
+    let fill = look::raised(ui, if lit { 0.05 } else { 0.0385 });
     let painter = ui.painter();
     painter.rect(rect, look::corner(ui), fill, edge, StrokeKind::Inside);
     let middle = rect.center_top() + vec2(0.0, 12.0 + 28.0);
@@ -315,10 +315,14 @@ fn star(ui: &Ui, card: Rect, theme: &Theme, on: bool) -> Response {
 }
 
 /// A theme someone brought: its circles, name and author.
-pub(super) fn found(ui: &mut Ui, theme: &Theme) {
+/// In the middle of a card that's `height` tall.
+pub(super) fn found(ui: &mut Ui, theme: &Theme, height: f32) {
     let size = 72.0;
     look::card(ui).inner_margin(16.0).show(ui, |ui| {
+        let inside = height - 34.0;
+        ui.set_min_height(inside);
         ui.vertical_centered(|ui| {
+            ui.add_space(((inside - size - 46.0) / 2.0).max(0.0));
             ui.spacing_mut().item_spacing.y = 2.0;
             let has: Vec<Appearance> = [Appearance::Light, Appearance::Dark]
                 .into_iter()

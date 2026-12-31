@@ -15,9 +15,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 mod board;
+mod link;
 mod waiting;
 
 pub use board::{Board, BoardApp, BoardGroup, Change, Piece};
+pub use link::{Link, Status};
 pub use waiting::Waiting;
 
 use crate::{
@@ -169,32 +171,6 @@ impl Place {
     pub fn is_group(&self) -> bool {
         matches!(self.at, At::Group(_))
     }
-
-    /// One line on what it is, or what joining does. `grouped` is whether the app
-    /// that shows this is in a group already.
-    pub fn about(&self, grouped: bool) -> String {
-        let apps = listed(&self.apps);
-        // A name someone chose says nothing about who's in it.
-        let named = self.name != apps;
-        match (&self.at, self.joined, grouped) {
-            (_, true, _) if named => format!("{apps} and this app change theme together"),
-            (_, true, _) => match self.apps.len() {
-                1 => "Changes theme together with this app".to_owned(),
-                _ => "Change theme together with this app".to_owned(),
-            },
-            (At::App(_), _, true) => "Shares themes".to_owned(),
-            (_, _, false) if !self.wears => {
-                format!("Group to give {apps} this app's theme, and change theme together")
-            }
-            (At::App(_), ..) => format!("Group to wear {apps}'s theme, and change theme together"),
-            (At::Group(_), _, true) if named => format!("{apps} change theme together"),
-            (At::Group(_), _, true) => "Change theme together".to_owned(),
-            (At::Group(_), ..) if named => {
-                format!("Join {apps} to wear their theme, and change theme together")
-            }
-            (At::Group(_), ..) => "Join to wear their theme, and change theme together".to_owned(),
-        }
-    }
 }
 
 fn listed(names: &[String]) -> String {
@@ -234,6 +210,9 @@ pub struct Clash {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Stamp(SystemTime, u64);
 
+/// Where someone gets the hub.
+pub const PAGE: &str = "https://themespace.app/hub";
+
 /// An app's place in the folder. Only [`share`](Self::share) makes the folder.
 #[derive(Clone, Debug)]
 pub struct Hub {
@@ -254,7 +233,7 @@ pub enum Keep {
     Theirs,
 }
 
-/// One line on how things stand, for the row that opens these settings.
+/// One line on how things stand.
 pub fn summary(settings: &Settings, places: &[Place], clashes: &[Clash]) -> String {
     if let [clash, ..] = clashes {
         return format!(
@@ -263,7 +242,7 @@ pub fn summary(settings: &Settings, places: &[Place], clashes: &[Clash]) -> Stri
         );
     }
     if !settings.is_shared() {
-        return "Share your themes, or change theme together".to_owned();
+        return "Off. This app keeps to its own themes.".to_owned();
     }
     if let Some(group) = places.iter().find(|place| place.joined) {
         return format!("Grouped with {}", listed(&group.apps));
@@ -271,9 +250,21 @@ pub fn summary(settings: &Settings, places: &[Place], clashes: &[Clash]) -> Stri
     let mut apps: Vec<_> = places.iter().flat_map(|p| p.apps.clone()).collect();
     apps.sort_by_key(|name| name.to_lowercase());
     match apps[..] {
-        [] => "On. Now turn it on in another app too.".to_owned(),
-        _ => format!("Sharing themes with {}", listed(&apps)),
+        [] => "Your themes, in all your apps".to_owned(),
+        _ => format!("Your themes, also in {}", listed(&apps)),
     }
+}
+
+/// The path of the program that runs.
+fn this_program() -> String {
+    // An AppImage runs from somewhere new each time.
+    let program = env::var_os("APPIMAGE").map(PathBuf::from);
+    let program = program.or_else(|| env::current_exe().ok());
+    let program = program.unwrap_or_else(|| app_name().into());
+    let program = program.to_string_lossy();
+    // Linux adds this once an update has replaced the running program.
+    let program = program.strip_suffix(" (deleted)").unwrap_or(&program);
+    program.to_owned()
 }
 
 /// A new ID that nothing else has.
@@ -325,18 +316,11 @@ impl Hub {
 
     /// This app's place in a folder. `name` is what people call the app.
     pub fn new(folder: &Path, name: &str) -> Self {
-        // An AppImage runs from somewhere new each time.
-        let program = env::var_os("APPIMAGE").map(PathBuf::from);
-        let program = program.or_else(|| env::current_exe().ok());
-        let program = program.unwrap_or_else(|| app_name().into());
-        let program = program.to_string_lossy();
-        // Linux adds this once an update has replaced the running program.
-        let program = program.strip_suffix(" (deleted)").unwrap_or(&program);
-        Self::of_program(folder, name, program)
+        Self::of_program(folder, name, &this_program())
     }
 
-    /// For tests, where one program stands in for several.
-    #[doc(hidden)]
+    /// The same for an app whose own program isn't the one that runs, such as one
+    /// that's started with another. It has to be there.
     pub fn of_program(folder: &Path, name: &str, program: &str) -> Self {
         Self {
             folder: folder.to_owned(),
@@ -386,6 +370,7 @@ impl Hub {
     pub fn share(&mut self, settings: &mut Settings) -> Result<Synced, Error> {
         let mut next = settings.clone();
         next.seen.get_or_insert_default();
+        next.apart = false;
         self.commit(settings, next, &Move::Stay)
     }
 
@@ -393,6 +378,7 @@ impl Hub {
     pub fn stop(&mut self, settings: &mut Settings) -> Result<(), Error> {
         let mut next = settings.clone();
         next.seen = None;
+        next.apart = true;
         self.commit(settings, next, &Move::Stay).map(drop)
     }
 
@@ -924,7 +910,7 @@ mod tests {
         let before = app.settings.clone();
         assert_eq!(app.sync(), Synced::default());
         app.hub.stop(&mut app.settings).unwrap();
-        assert_eq!(app.settings, before);
+        assert!(!app.settings.is_shared() && app.settings.added == before.added);
         assert!(!desk.folder().exists());
         assert!(!serde_json::to_string(&before).unwrap().contains("seen"));
     }
@@ -1478,8 +1464,6 @@ mod tests {
         a.sync();
         let places = a.hub.places().to_vec();
         let term = places.iter().find(|place| place.name == "Term").unwrap();
-        let about = term.about(false);
-        assert!(about.contains("this app's theme"), "{about}");
         a.hub.join(&mut a.settings, term).unwrap();
         assert_eq!(a.wears(), ["nord"; 2]);
         assert_eq!(hub.hub.board().unwrap().named("Term").dark(), "nord");
@@ -1749,11 +1733,11 @@ mod tests {
         c.sync();
         assert_eq!(
             summary(&c.settings, c.hub.places(), &[]),
-            "Sharing themes with Notes and Paint"
+            "Your themes, also in Notes and Paint"
         );
         b.join("Notes");
         c.sync();
-        assert_eq!(c.hub.places()[0].about(true), "Change theme together");
+        assert_eq!(c.hub.places()[0].name, "Notes and Paint");
         let mut json = desk.json();
         let id = json["groups"]
             .as_object()
@@ -1768,7 +1752,7 @@ mod tests {
         c.sync();
         let place = &c.hub.places()[0];
         assert_eq!(place.name, "Writing");
-        assert_eq!(place.about(true), "Notes and Paint change theme together");
+        assert_eq!(place.apps, ["Notes", "Paint"]);
         // Both stay when an app changes what the group wears.
         a.sync();
         a.settings.choose("nord");

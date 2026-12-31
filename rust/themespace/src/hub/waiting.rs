@@ -110,9 +110,14 @@ impl Hub {
         lock.is_ok_and(|lock| matches!(lock.try_lock_shared(), Err(TryLockError::WouldBlock)))
     }
 
-    pub(super) fn glance_waiting(&mut self) -> bool {
+    /// The list's date, and whether anyone is behind it.
+    pub(super) fn waiting_mark(&self) -> (Option<Stamp>, bool) {
         let stamp = stamp(&self.waiting_file());
-        let now = (stamp, stamp.is_some() && self.someone_waits());
+        (stamp, stamp.is_some() && self.someone_waits())
+    }
+
+    pub(super) fn glance_waiting(&mut self) -> bool {
+        let now = self.waiting_mark();
         std::mem::replace(&mut self.waiting.glance, now) != now
     }
 }

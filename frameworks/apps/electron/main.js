@@ -1,5 +1,6 @@
 import { join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { connect } from "@themespace/electron";
 import { app, BrowserWindow, ipcMain, net, protocol, shell } from "electron";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -7,6 +8,9 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 // Electron advises against `file://`. Being "standard" is what gives the page `localStorage`,
 // where the panel keeps the person's theme.
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+// The themes in the panel are in the person's other apps too.
+connect({ name: "Notebook" });
 
 // The page can ask for any address, so only ThemeSpace's own pages open.
 ipcMain.handle("open-page", (_, address) => {

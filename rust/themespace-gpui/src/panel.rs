@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use gpui_kit::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
     FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
-    Render, Role as Kind, SharedString, Stateful, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, Window,
+    Render, Role as Kind, ScrollHandle, SharedString, Stateful, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Task, Window,
     base::TestSupportExt as _,
     component::{
         ActiveTheme as _, Disableable as _, Icon, Selectable as _, Sizable as _,
@@ -24,7 +24,7 @@ use gpui_kit::{
 use themespace::online::{self, Found, Login, SignIn};
 use themespace::{
     Added, Appearance, CONTROLS, Collection, Color, Control, Draft, Mode, Settings, Tab, Theme,
-    hub::{Hub, Keep},
+    hub::{Hub, Keep, Link},
     show_code,
 };
 
@@ -84,7 +84,7 @@ pub struct AppearancePanel {
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
     /// The folder this app can share its themes through with others on the computer.
-    /// Nothing is there until someone turns sharing on. `None` never offers it.
+    /// It's on from the start, and people can turn it off. `None` leaves it out.
     pub hub: Option<std::path::PathBuf>,
     sharing: Sharing,
     browser: Option<Browser>,
@@ -100,8 +100,10 @@ pub struct AppearancePanel {
     message: Option<Message>,
     controls: Vec<(Control, Entity<SliderState>)>,
     search: Entity<InputState>,
-    code: Entity<InputState>,
-    json: Entity<TextareaState>,
+    /// A field for each code or link to import, and for each theme's JSON.
+    codes: Vec<import::Entry<InputState>>,
+    jsons: Vec<import::Entry<TextareaState>>,
+    import_scroll: ScrollHandle,
     name: Entity<InputState>,
     circles: Circles,
     /// A file window, or a file being read.
@@ -137,10 +139,10 @@ struct SigningIn {
 enum Message {
     Done(SharedString),
     Problem(SharedString),
-    /// A code that opened nothing, which signing in may change. Then what was typed, to
-    /// open again.
+    /// A code that opened nothing, which signing in may change. Then everything that was
+    /// entered, to open again.
     #[cfg(feature = "online")]
-    Locked(SharedString, String),
+    Locked(SharedString, Vec<String>),
 }
 
 /// "Add a theme", while it's open.
@@ -155,6 +157,8 @@ struct Browser {
     starred: Vec<String>,
     shown: usize,
     importing: bool,
+    /// How they import. Codes come first, or files where there's nowhere to look one up.
+    way: Option<import::Way>,
     /// What was brought in, before someone decides.
     found: Vec<Added>,
     /// The ones of those that aren't ticked, by their place in the list.
@@ -300,13 +304,7 @@ impl AppearancePanel {
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
         let search = input("Search names and authors");
-        let code = input("KQMX-HTZR");
         let name = input("Rosewood");
-        let json = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(7)
-                .placeholder(import::EXAMPLE)
-        });
         subscriptions.push(cx.subscribe(&search, |this, search, event, cx| {
             if matches!(event, InputEvent::Change) {
                 let is_typing = !search.read(cx).value().trim().is_empty();
@@ -318,20 +316,6 @@ impl AppearancePanel {
                     browser.shown = PAGE;
                 }
                 this.load_explore(true, cx);
-                cx.notify();
-            }
-        }));
-        subscriptions.push(cx.subscribe(&code, |this, _, event, cx| match event {
-            InputEvent::Change => {
-                this.message = None;
-                cx.notify();
-            }
-            InputEvent::PressEnter { .. } => this.import_entered(cx),
-            _ => {}
-        }));
-        subscriptions.push(cx.subscribe(&json, |this, _, event, cx| {
-            if matches!(event, InputEvent::Change) {
-                this.message = None;
                 cx.notify();
             }
         }));
@@ -372,8 +356,9 @@ impl AppearancePanel {
             message: None,
             controls,
             search,
-            code,
-            json,
+            codes: vec![import::code_field(window, cx)],
+            jsons: vec![import::json_field(window, cx)],
+            import_scroll: ScrollHandle::new(),
             name,
             circles: Circles::default(),
             file: None,
@@ -397,7 +382,7 @@ impl AppearancePanel {
         let mut next = settings(cx).clone();
         edit(&mut next);
         if next != *settings(cx) {
-            self.sync(next, Hub::sync, cx);
+            self.sync(next, Link::hear, cx);
         }
         cx.notify();
     }
@@ -474,7 +459,7 @@ impl AppearancePanel {
             page = page.child(self.interface(window, cx));
         }
         if self.offers_sharing() {
-            page = page.child(self.other_apps(cx));
+            page = page.child(self.hub_card(cx));
         }
         page
     }
@@ -520,7 +505,7 @@ impl AppearancePanel {
                 .rounded(cx.theme().radius_lg)
                 .border_2()
                 .border_color(if selected { focus } else { edge })
-                .bg(cx.theme().secondary.opacity(0.4))
+                .bg(cx.theme().secondary.opacity(0.55))
                 .hover(|d| d.bg(cx.theme().secondary))
                 .focus_visible(|d| d.border_color(focus))
                 .cursor_pointer()
@@ -743,7 +728,7 @@ fn card(cx: &App) -> Div {
         .rounded(cx.theme().radius_lg)
         .border_1()
         .border_color(cx.theme().border)
-        .bg(cx.theme().secondary.opacity(0.25))
+        .bg(cx.theme().secondary.opacity(0.35))
 }
 
 /// A small button with only a picture. `label` is what it's called aloud.

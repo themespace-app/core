@@ -9,7 +9,7 @@ use themespace::{
     Added, Appearance, Bring, Brought, CONTROLS, Collection, Color, Colors, Draft, GROUPS, Mode,
     ROLES, Settings, Shade, Tab, Theme,
     hub::{Hub, Keep},
-    show_code, theme_link, upload_link,
+    show_code, theme_link, upload_link, write_codes,
 };
 
 use crate::{
@@ -80,7 +80,7 @@ pub struct AppearancePanel {
     #[cfg(feature = "online")]
     pub login_file: Option<std::path::PathBuf>,
     /// The folder this app can share its themes through with others on the computer.
-    /// Nothing is there until someone turns sharing on. `None` never offers it.
+    /// It's on from the start, and people can turn it off. `None` leaves it out.
     pub hub: Option<std::path::PathBuf>,
     sharing: Sharing,
     browser: Option<Browser>,
@@ -95,7 +95,7 @@ pub struct AppearancePanel {
     #[cfg(feature = "online")]
     explore: Explore,
     #[cfg(feature = "online")]
-    lookup: Option<(String, Waiting<Brought>)>,
+    lookup: Option<(Vec<String>, Waiting<Brought>)>,
     #[cfg(feature = "online")]
     saved: Saved,
     #[cfg(feature = "online")]
@@ -113,8 +113,8 @@ pub struct AppearancePanel {
 #[cfg(feature = "online")]
 #[derive(Clone, Debug)]
 struct SigningIn {
-    /// What was typed, to open again afterwards.
-    entered: Option<String>,
+    /// What was entered, to open again afterwards.
+    entered: Option<Vec<String>>,
     step: Step,
 }
 
@@ -131,10 +131,10 @@ enum Step {
 enum Message {
     Done(String),
     Problem(String),
-    /// A code that opened nothing, which signing in may change. Then what was typed, to
-    /// open again.
+    /// A code that opened nothing, which signing in may change. Then everything that was
+    /// entered, to open again.
     #[cfg(feature = "online")]
-    Locked(String, String),
+    Locked(String, Vec<String>),
 }
 
 /// "Add a theme", while it's open.
@@ -185,13 +185,39 @@ impl Browser {
     }
 }
 
+/// The ways to bring in a theme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Way {
+    Codes,
+    Files,
+    Json,
+}
+
 /// What's been entered to import.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 struct Import {
-    code: String,
-    json: String,
+    /// Codes come first, or files where there's nowhere to look one up.
+    way: Option<Way>,
+    /// Each in a field of its own.
+    codes: Vec<String>,
+    jsons: Vec<String>,
+    /// The field that was just added, to put the keyboard in: its name.
+    fresh: Option<String>,
     #[cfg(feature = "files")]
     file: Option<Waiting<Vec<files::Named<String>>>>,
+}
+
+impl Default for Import {
+    fn default() -> Self {
+        Self {
+            way: None,
+            codes: vec![String::new()],
+            jsons: vec![String::new()],
+            fresh: None,
+            #[cfg(feature = "files")]
+            file: None,
+        }
+    }
 }
 
 #[cfg(feature = "online")]
@@ -341,7 +367,7 @@ impl AppearancePanel {
             self.trying_bar(ui, settings, &colors);
         }
         if *settings != before {
-            self.keep_in_step(settings);
+            self.hear(ui, settings);
         }
         let changed = *settings != before;
         self.wear(ui, settings, changed);
@@ -372,7 +398,7 @@ impl AppearancePanel {
         }
         self.trying_bar(ui, settings, &colors);
         if *settings != before {
-            self.keep_in_step(settings);
+            self.hear(ui, settings);
         }
         let changed = *settings != before;
         self.wear(ui, settings, changed);
@@ -472,7 +498,7 @@ impl AppearancePanel {
             if self.sliders {
                 ui.add_space(10.0);
             }
-            self.other_apps(ui, settings, colors);
+            self.hub_card(ui, settings, colors);
         }
     }
 
@@ -644,7 +670,7 @@ fn mode_tile(
     painter.rect(
         rect,
         corner,
-        look::raised(ui, if selected { 0.06 } else { 0.02 }),
+        look::raised(ui, if selected { 0.06 } else { 0.0385 }),
         edge,
         StrokeKind::Inside,
     );

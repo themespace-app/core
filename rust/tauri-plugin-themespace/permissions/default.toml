@@ -1,0 +1,3 @@
+[default]
+description = "Lets the panel keep the person's themes the same in their other apps, and open ThemeSpace Hub."
+permissions = ["allow-ask"]

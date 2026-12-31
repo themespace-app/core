@@ -1,5 +1,6 @@
 [workspace]
 members = ["themespace", "themespace-egui"]
 # gpui-kit and egui can pin conflicting dependencies, so it keeps its own lock file.
-exclude = ["themespace-gpui"]
+# Tauri needs a web view to build, which nothing else here does.
+exclude = ["themespace-gpui", "tauri-plugin-themespace"]
 resolver = "3"

@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const { freePort, use } = await import(pathToFileURL(process.env.CHECK).href);
+const { useHub } = await import(new URL("apps/electron/hub.mjs", pathToFileURL(process.env.CHECK)).href);
 const here = fileURLToPath(new URL(".", import.meta.url));
 const wait = (ms) => new Promise((ready) => setTimeout(ready, ms));
 const picture = (name) => execFileSync("import", ["-window", "root", join(here, "..", `tauri-2-${name}.png`)]);
@@ -135,6 +136,9 @@ try {
     return [width, height];
   });
   if (wide !== high) wrong.push(`a theme's circle is ${wide} by ${high}`);
+
+  wrong.push(...(await useHub(page, { visit: open })));
+  picture("hub");
 
   // ThemeSpace's own answers, so nothing here reaches it.
   await evaluate(() => {
