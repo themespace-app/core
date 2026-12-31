@@ -187,6 +187,7 @@ impl Hub {
     /// Leaves word of where the hub is, for apps to open it. Only the hub does this.
     pub fn is_here(&self) {
         // Without it, an app still looks where programs usually are.
+        let _ = private_file::folder(&self.folder);
         let _ = private_file::write(&self.folder.join(PROGRAM), &this_program());
     }
 
@@ -298,7 +299,9 @@ mod tests {
     fn it_opens_the_hub_that_was_here_last() {
         let folder = Folder::new("open");
         let link = folder.link("src");
-        private_file::folder(&folder.0).unwrap();
+        assert!(!link.hub.folder.exists());
+        link.hub.is_here();
+        assert_eq!(link.hub.window_program(), env::current_exe().ok());
         let (program, opened) = (folder.0.join("a hub"), folder.0.join("opened"));
         let script = format!("#!/bin/sh\necho \"$1\" > '{}'\n", opened.display());
         fs::write(&program, script).unwrap();
