@@ -9,7 +9,7 @@ use themespace::{
     Added, Appearance, Bring, Brought, CONTROLS, Collection, Color, Colors, Draft, GROUPS, Mode,
     ROLES, Settings, Shade, Tab, Theme,
     hub::{Hub, Keep},
-    show_code, theme_link, upload_link, write_code,
+    show_code, theme_link, upload_link, write_codes,
 };
 
 use crate::{

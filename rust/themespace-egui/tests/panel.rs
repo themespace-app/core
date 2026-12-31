@@ -1300,10 +1300,14 @@ mod online {
             wait_for(&mut h, then);
         };
         add("BBBB-BBBD", "No shared theme has the code BBBB-BBBD.");
-        // A list that's pasted has a line for each.
+        // A list that's pasted gets a field for each.
         let nord = Settings::default().code("nord").unwrap().to_owned();
         add(&format!("bbbb-bbbc\n{nord}\n"), "All 2 themes");
         press(&mut h, "Choose another");
+        h.run_steps(2);
+        let value = |h: &Harness<'_, App>, label: &str| h.get_by_label(label).value();
+        assert_eq!(value(&h, "Theme codes or links 2"), Some(nord.clone()));
+        press(&mut h, "Remove code 2");
         h.run_steps(2);
         // A field for each, typed without capitals or a dash.
         type_in(&mut h, "Theme codes or links", "");
@@ -1317,8 +1321,8 @@ mod online {
         };
         h.get_by_label("Theme codes or links").focus();
         h.run_steps(2);
-        letters(&mut h, "bbbbbbbc");
-        let value = |h: &Harness<'_, App>, label: &str| h.get_by_label(label).value();
+        // It stops at eight.
+        letters(&mut h, "bbbbbbbcdf");
         let shown = Some("BBBB-BBBC".to_owned());
         assert_eq!(value(&h, "Theme codes or links"), shown);
         // The caret stays where they type.

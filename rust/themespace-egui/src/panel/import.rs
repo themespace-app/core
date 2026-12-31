@@ -35,31 +35,38 @@ impl AppearancePanel {
         import.way = way;
         let waiting = self.is_looking_up() || self.is_signing_in();
         let (mut add, mut cancel) = (false, false);
+        let top = ui.cursor().top();
+        let ways = ways(self.is_online());
+        if ways.len() > 1 {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for (way, label) in ways {
+                    if look::choice(ui, import.way == Some(way), label).clicked() {
+                        import.way = Some(way);
+                        self.message = None;
+                    }
+                }
+            });
+            ui.add_space(4.0);
+        }
+        self.over_found(ui, colors);
+        let way = import.way;
+        let height = fields_height(ui, top, height);
         let mut content = |this: &mut Self, ui: &mut Ui| {
-            let ways = ways(this.is_online());
-            if ways.len() > 1 {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    for (way, label) in ways {
-                        if look::choice(ui, import.way == Some(way), label).clicked() {
-                            import.way = Some(way);
-                            this.message = None;
+            if import.way == Some(Way::Codes) {
+                // A field with one line would join the lines of a list.
+                ui.input_mut(|i| {
+                    for event in &mut i.events {
+                        if let egui::Event::Paste(text) = event
+                            && !text.trim_start().starts_with(['{', '['])
+                        {
+                            *text = text.trim().replace('\n', ",");
                         }
                     }
                 });
-                ui.add_space(4.0);
-            }
-            if this.message.is_some() {
-                this.say(ui);
-                ui.add_space(6.0);
-            }
-            #[cfg(feature = "online")]
-            this.sign_in(ui, colors);
-            let top = ui.cursor().top();
-            if import.way == Some(Way::Codes) {
                 let entered = entered(&import).len();
                 let label = ui.label(look::strong("Theme codes or links"));
-                let mut remove = None;
+                let (mut remove, mut list) = (None, None);
                 let (codes, fresh) = (&mut import.codes, &mut import.fresh);
                 for (i, code) in codes.iter_mut().enumerate() {
                     let name = named("Theme codes or links", i);
@@ -74,9 +81,13 @@ impl AppearancePanel {
                     if fresh.as_ref() == Some(&name) {
                         *fresh = None;
                         field.request_focus();
+                        field.scroll_to_me(None);
                     }
                     if field.changed() {
-                        write(ui, &field, code);
+                        let more = write(ui, &field, code);
+                        if !more.is_empty() {
+                            list = Some((i, more));
+                        }
                         this.message = None;
                     }
                     let text = code.trim();
@@ -96,32 +107,25 @@ impl AppearancePanel {
                     import.codes.remove(i);
                     this.message = None;
                 }
-                let off = waiting || import.codes.last().is_some_and(|c| c.trim().is_empty());
-                let more = |ui: &mut Ui| {
-                    if this.is_looking_up() {
-                        ui.spinner();
-                        ui.label("Looking it up…");
-                    } else if !this.is_signing_in() {
-                        look::quiet(
-                            ui,
-                            "From a theme's page on ThemeSpace, or someone who shared theirs.",
-                        );
-                    }
-                };
-                if another(ui, "Add another code", off, more) {
-                    import.codes.push(String::new());
-                    let last = import.codes.len() - 1;
+                // A list that was pasted gets a field for each.
+                if let Some((i, more)) = list {
+                    let last = i + more.len();
+                    import.codes.splice(i + 1..i + 1, more);
                     import.fresh = Some(named("Theme codes or links", last));
-                    this.message = None;
                 }
+                look::quiet(
+                    ui,
+                    "From a theme's page on ThemeSpace, or someone who shared theirs.",
+                );
             }
             #[cfg(feature = "files")]
-            this.drop_zone(ui, &mut import, waiting);
+            this.drop_zone(ui, &mut import, waiting, height);
             if import.way == Some(Way::Json) {
                 let label = ui.label(look::strong("Theme JSON"));
-                let (mut remove, mut grown) = (None, false);
+                let mut remove = None;
                 for (i, json) in import.jsons.iter_mut().enumerate() {
                     let name = named("Theme JSON", i);
+                    let is_new = import.fresh.as_ref() == Some(&name);
                     let field = entry_row(ui, "JSON", i, waiting, &mut remove, |ui, width| {
                         let field = TextEdit::multiline(json)
                             .id_salt(("themespace-json", i))
@@ -129,7 +133,7 @@ impl AppearancePanel {
                             .margin(egui::Margin::symmetric(12, 10))
                             .background_color(look::raised(ui, 0.04))
                             .hint_text(RichText::new(EXAMPLE).monospace())
-                            .desired_rows(7)
+                            .desired_rows(10)
                             .desired_width(width);
                         let shown = egui::ScrollArea::vertical()
                             .id_salt(("themespace-json-scroll", i))
@@ -139,13 +143,15 @@ impl AppearancePanel {
                         // A long one is cut off, but not its edge.
                         let seen = shown.inner_rect.intersect(shown.inner.rect);
                         look::edge(ui, seen, shown.inner.has_focus());
+                        if is_new {
+                            ui.scroll_to_rect(seen.expand(4.0), Some(Align::BOTTOM));
+                        }
                         shown.inner
                     });
                     let field = named_field(field, i, label.id, &name, json);
-                    if import.fresh.as_ref() == Some(&name) {
+                    if is_new {
                         import.fresh = None;
                         field.request_focus();
-                        grown = true;
                     }
                     if field.changed() {
                         this.message = None;
@@ -155,26 +161,11 @@ impl AppearancePanel {
                     import.jsons.remove(i);
                     this.message = None;
                 }
-                let off = waiting || import.jsons.last().is_some_and(|j| j.trim().is_empty());
-                if another(ui, "Add another JSON", off, |_| {}) {
-                    import.jsons.push(String::new());
-                    import.fresh = Some(named("Theme JSON", import.jsons.len() - 1));
-                    this.message = None;
-                }
-                if grown {
-                    // With the button for one more.
-                    ui.scroll_to_cursor(Some(Align::BOTTOM));
-                }
             }
-            ui.add_space((WAY_HEIGHT - (ui.cursor().top() - top)).max(0.0));
         };
-        match height {
-            Some(height) => {
-                let id = "themespace-import";
-                look::scroll(ui, id, height - 60.0, false, |ui| content(self, ui));
-            }
-            None => content(self, ui),
-        }
+        look::scroll(ui, "themespace-import", height, true, |ui| {
+            content(self, ui)
+        });
         ui.add_space(12.0);
         let entered = entered(&import);
         let ready = !waiting && !entered.is_empty();
@@ -189,6 +180,30 @@ impl AppearancePanel {
                 add |= ui.add_enabled(ready, button).clicked();
             }
             cancel = !self.is_signing_in() && ui.button("Cancel").clicked();
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                if self.is_looking_up() {
+                    ui.spinner();
+                    ui.label("Looking it up…");
+                    return;
+                }
+                let (all, title, label) = match way {
+                    Some(Way::Codes) => {
+                        let title = "Theme codes or links";
+                        (&mut import.codes, title, "Add another code")
+                    }
+                    Some(Way::Json) => (&mut import.jsons, "Theme JSON", "Add another JSON"),
+                    _ => return,
+                };
+                let off = waiting || all.last().is_some_and(|text| text.trim().is_empty());
+                if ui
+                    .add_enabled(!off, look::button(icon::ADD, label))
+                    .clicked()
+                {
+                    all.push(String::new());
+                    import.fresh = Some(named(title, all.len() - 1));
+                    self.message = None;
+                }
+            });
         });
         if let Some(browser) = &mut self.browser
             && !cancel
@@ -207,10 +222,10 @@ impl AppearancePanel {
 
     /// Takes theme files, chosen or dropped.
     #[cfg(feature = "files")]
-    fn drop_zone(&mut self, ui: &mut Ui, import: &mut Import, off: bool) {
+    fn drop_zone(&mut self, ui: &mut Ui, import: &mut Import, off: bool, height: f32) {
         // One dropped on the app comes in whichever way they were looking at.
         if import.way == Some(Way::Files) {
-            self.drop_box(ui, import, off);
+            self.drop_box(ui, import, off, height);
         }
         let dropped = ui.input(|i| i.raw.dropped_files.clone());
         if !dropped.is_empty() && !off {
@@ -219,7 +234,7 @@ impl AppearancePanel {
     }
 
     #[cfg(feature = "files")]
-    fn drop_box(&mut self, ui: &mut Ui, import: &mut Import, off: bool) {
+    fn drop_box(&mut self, ui: &mut Ui, import: &mut Import, off: bool, height: f32) {
         let over = ui.input(|i| !i.raw.hovered_files.is_empty());
         let mut frame = look::card(ui);
         if over {
@@ -227,7 +242,7 @@ impl AppearancePanel {
         }
         frame.show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let height = WAY_HEIGHT - 8.0;
+            let height = height - 2.0;
             ui.set_height(height);
             ui.vertical_centered(|ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
@@ -308,8 +323,16 @@ impl AppearancePanel {
     }
 
     /// The card of a theme someone brought, before they decide.
-    pub(super) fn found(&mut self, ui: &mut Ui, settings: &mut Settings, colors: &Colors) {
+    pub(super) fn found(
+        &mut self,
+        ui: &mut Ui,
+        settings: &mut Settings,
+        colors: &Colors,
+        height: Option<f32>,
+    ) {
+        let top = ui.cursor().top();
         self.over_found(ui, colors);
+        let height = fields_height(ui, top, height);
         let Some(browser) = &mut self.browser else {
             return;
         };
@@ -317,7 +340,9 @@ impl AppearancePanel {
             return;
         };
         let ready = std::mem::replace(&mut browser.ready, true);
-        card::found(ui, &found.theme);
+        look::scroll(ui, "themespace-found", height, true, |ui| {
+            card::found(ui, &found.theme, height);
+        });
         ui.add_space(12.0);
         look::actions(ui, |ui| {
             let try_it = ui.add(look::primary_words(colors, "Try it"));
@@ -346,19 +371,14 @@ impl AppearancePanel {
         colors: &Colors,
         height: Option<f32>,
     ) {
-        let content = |this: &mut Self, ui: &mut Ui| {
-            this.over_found(ui, colors);
-            if let Some(Browser { found, left, .. }) = &mut this.browser {
+        let top = ui.cursor().top();
+        self.over_found(ui, colors);
+        let height = fields_height(ui, top, height);
+        look::scroll(ui, "themespace-several", height, true, |ui| {
+            if let Some(Browser { found, left, .. }) = &mut self.browser {
                 pick(ui, colors, found, left);
             }
-        };
-        match height {
-            Some(height) => {
-                let id = "themespace-several";
-                look::scroll(ui, id, height - 60.0, false, |ui| content(self, ui));
-            }
-            None => content(self, ui),
-        }
+        });
         ui.add_space(12.0);
         let Some(browser) = &self.browser else {
             return;
@@ -392,8 +412,15 @@ impl AppearancePanel {
     }
 }
 
-/// As tall whichever way is chosen, so the window stays where it is.
-const WAY_HEIGHT: f32 = 210.0;
+/// One size, whatever is in it, so the window stays where it is.
+const HEIGHT: f32 = 344.0;
+
+/// What's left for the part that scrolls, over the buttons. `height` is all there may be.
+fn fields_height(ui: &Ui, top: f32, height: Option<f32>) -> f32 {
+    let whole = height.map_or(HEIGHT, |height| height.min(HEIGHT));
+    let used = ui.cursor().top() - top;
+    (whole - used - 12.0 - look::LINE - 2.0 * ui.spacing().item_spacing.y).max(60.0)
+}
 
 fn ways(online: bool) -> Vec<(Way, &'static str)> {
     let all = [
@@ -470,32 +497,22 @@ fn entry_row(
     .inner
 }
 
-/// A button for one more field, right of what there is to say about the ones there are.
-fn another(ui: &mut Ui, label: &str, off: bool, say: impl FnOnce(&mut Ui)) -> bool {
-    let mut clicked = false;
-    look::line(ui, |ui| {
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let button = look::button(icon::ADD, label);
-            clicked = ui.add_enabled(!off, button).clicked();
-            ui.with_layout(Layout::left_to_right(Align::Center), say);
-        });
-    });
-    clicked
-}
-
-/// Capitals and the dash of a code, with the caret where they were typing.
-fn write(ui: &Ui, field: &Response, code: &mut String) {
+/// Capitals and the dash of a code, with the caret where they were typing. Gives back what
+/// goes in fields of its own.
+fn write(ui: &Ui, field: &Response, code: &mut String) -> Vec<String> {
     let mut state = egui::text_edit::TextEditState::load(ui.ctx(), field.id).unwrap_or_default();
     let caret = state.cursor.char_range().map(|range| range.primary.index);
-    let (written, caret) = write_code(code, caret.map_or(usize::MAX, Into::into));
-    if written != *code {
-        *code = written;
+    let (mut all, caret) = write_codes(code, caret.map_or(usize::MAX, Into::into));
+    let first = all.remove(0);
+    if first != *code {
+        *code = first;
         let at = egui::text::CCursor::new(caret);
         state
             .cursor
             .set_char_range(Some(egui::text::CCursorRange::one(at)));
         state.store(ui.ctx(), field.id);
     }
+    all
 }
 
 /// A row to tick for each, and one for all of them. `left` are the ones without a tick.

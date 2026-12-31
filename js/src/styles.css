@@ -650,7 +650,8 @@
   min-height: 0;
 }
 /* Room for the outlines at its edges, which scrolling would cut off. */
-.tsp-dialog :is(.tsp-list, .tsp-fields) {
+.tsp-dialog .tsp-list,
+.tsp-dialog .tsp-importing > .tsp-fields {
   margin: -4px -14px 0;
   padding: 4px 14px;
   overflow-y: auto;
@@ -756,15 +757,44 @@
 .tsp-empty strong {
   color: var(--ts-foreground);
 }
+/* One size, whatever is in it, so the window stays where it is. */
 .tsp-importing {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  height: 340px;
 }
-.tsp-fields {
+.tsp-importing > * {
+  flex: none;
+}
+/* Room for the outlines at its edges, which scrolling would cut off. */
+.tsp-importing > .tsp-fields {
   display: grid;
-  gap: 10px;
+  flex: 1;
   align-content: start;
+  min-height: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.tsp-fields .tsp-entry {
+  scroll-margin: 4px;
+}
+.tsp-fields > :is(.tsp-drop, .tsp-found) {
+  align-content: center;
+  justify-content: center;
+  min-height: 100%;
+}
+.tsp-fields:has(> :is(.tsp-drop, .tsp-found)) {
+  align-content: stretch;
+}
+.tsp-fields > .tsp-drop {
+  flex-direction: column;
+  text-align: center;
+}
+.tsp-apart {
+  flex: 1;
 }
 .tsp-field {
   display: grid;
@@ -787,16 +817,7 @@
   flex: 1;
   min-width: 0;
 }
-.tsp-more > .tsp-button {
-  margin-inline-start: auto;
-}
-/* As tall whichever way is chosen, so the window stays where it is. */
-.tsp-way {
-  display: grid;
-  align-content: start;
-  min-height: 218px;
-}
-.tsp-way > .tsp-drop {
+.tsp-drop {
   flex-direction: column;
   justify-content: center;
   min-height: 218px;
@@ -1341,6 +1362,12 @@
   }
 }
 @container (max-width: 380px) {
+  .tsp-word {
+    display: none;
+  }
+  .tsp-importing > .tsp-end {
+    column-gap: 4px;
+  }
   /* One row, down to the narrowest phones. */
   .tsp-tabs {
     gap: 2px;

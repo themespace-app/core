@@ -57,30 +57,52 @@ export function entered(entries: readonly string[], online: boolean): Item[] {
   });
 }
 
+/** The letters in a code from someone's account. */
+const longest = 8;
+const isLink = (text: string) => /[:/.#?]/.test(text);
+
 /**
- * What a field for codes shows while someone types in it, and where its caret goes. Codes
- * are in capitals and get their dash by themselves; links stay as they are. Shipped themes'
- * five letters have no dash, so it comes with the sixth.
+ * What the fields for codes hold after someone typed or pasted in one of them, and where
+ * that one's caret goes. It's more than one field for a list of codes or links.
+ *
+ * Codes are in capitals and get their dash by themselves, and a field takes no more than
+ * eight letters; links stay as they are. Shipped themes' five letters have no dash, so it
+ * comes with the sixth.
  */
-export function writeCode(text: string, caret = text.length): [string, number] {
-  if (isJson(text)) return [text, caret];
-  const written = text.replace(/[^\s,]+/g, (part) => {
-    const at = part.search(/[:/.#?]/);
-    if (at >= 0) {
-      // The start of a link looked like a code until now.
-      const start = part.slice(0, at);
-      return /[a-z]/.test(start) ? part : start.replaceAll("-", "").toLowerCase() + part.slice(at);
-    }
-    const letters = part.replaceAll("-", "").toUpperCase(),
-      { length } = letters;
-    const dash = (length >= 4 && part.indexOf("-") === 4) || (length >= 6 && length <= 8);
-    return dash ? `${letters.slice(0, 4)}-${letters.slice(4)}` : letters;
-  });
+export function writeCodes(text: string, caret = text.length): [string[], number] {
+  if (isJson(text)) return [[text], caret];
+  const parts = text.split(/[\s,]+/).filter(Boolean);
+  // One code can be typed with a space in it.
+  const whole = (part: string) => isLink(part) || part.replaceAll("-", "").length >= 5;
+  if (parts.length > 1 && (/[,\n]/.test(text) || parts.every(whole)))
+    return [parts.map((part) => writeCode(part, part.length)[0]), 0];
+  const [start, end] = [text.slice(0, caret), text.slice(caret)].map((t) => t.replace(/[\s,]+/g, ""));
+  const [code, at] = writeCode(start + end, start.length);
+  return [[code], at];
+}
+
+function writeCode(text: string, caret: number): [string, number] {
+  // How many letters are before the caret, which stays after the same ones.
+  let before = text.slice(0, caret).replaceAll("-", "").length,
+    written: string;
+  if (isLink(text)) {
+    // The start of a link looked like a code until now.
+    const at = text.search(/[:/.#?]/),
+      start = text.slice(0, at);
+    written = /[a-z]/.test(start) ? text : start.replaceAll("-", "").toLowerCase() + text.slice(at);
+  } else {
+    const all = text.replaceAll("-", "").toUpperCase();
+    // The ones just typed are the ones there's no room for.
+    const extra = Math.min(Math.max(all.length - longest, 0), before);
+    const letters = (all.slice(0, before - extra) + all.slice(before)).slice(0, longest);
+    before -= extra;
+    const dash = (letters.length >= 4 && text.indexOf("-") === 4) || letters.length >= 6;
+    written = dash ? `${letters.slice(0, 4)}-${letters.slice(4)}` : letters;
+  }
+  if (written === text) return [written, caret];
   if (caret >= text.length) return [written, written.length];
-  // After the same letters as before.
-  let left = text.slice(0, caret).replaceAll("-", "").length,
-    place = 0;
-  while (left > 0) if (written[place++] !== "-") left--;
+  let place = 0;
+  while (before > 0) if (written[place++] !== "-") before--;
   return [written, place];
 }
 

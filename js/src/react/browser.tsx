@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Appearance, Theme } from "../../../lib/theme";
-import { writeCode } from "../core/bring";
+import { writeCodes } from "../core/bring";
 import { explore, savedThemes, type Found as Published } from "../core/online";
 import { circle } from "../core/preview";
 import { collections, community, type Collection } from "../core/collections";
@@ -458,7 +458,9 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
     [jsons, setJsons] = useState([""]);
   const { found } = account;
   const waiting = account.busy || !!account.signingIn,
-    entered = (way === "codes" ? codes : way === "json" ? jsons : []).map((text) => text.trim()).filter(Boolean);
+    one = way === "codes" ? "code" : "JSON",
+    fields = way === "codes" ? codes : way === "json" ? jsons : [],
+    entered = fields.map((text) => text.trim()).filter(Boolean);
   const trying = useRef<HTMLButtonElement>(null);
   useBeforePaint(() => trying.current?.focus(), [found]);
   const isWrong = (code: string) =>
@@ -468,9 +470,9 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
   if (found)
     return (
       <div className="tsp-importing">
+        {message}
+        <SignInStep account={account} />
         <div className="tsp-fields">
-          {message}
-          <SignInStep account={account} />
           <Found card={found[0]} />
         </div>
         <div className="tsp-row tsp-end">
@@ -498,112 +500,122 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
         if (entered.length && !waiting) void account.bring(entered);
       }}
     >
-      <div className="tsp-fields">
-        <div className="tsp-tabs">
-          <div role="group" aria-label="How to import">
-            {ways
-              .filter(([key]) => online || key !== "codes")
-              .map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={way === key}
-                  onClick={() => {
-                    setWay(key);
-                    say(undefined);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-          </div>
-        </div>
-        {message}
-        <SignInStep account={account} />
-        <div className="tsp-way">
-          {way === "codes" && (
-            <Entries
-              title="Theme codes or links"
-              one="code"
-              all={codes}
-              onChange={setCodes}
-              disabled={waiting}
-              hint={
-                account.busy ? (
-                  <Waiting>Looking it up…</Waiting>
-                ) : (
-                  !account.signingIn && (
-                    <p className="tsp-quiet">
-                      From a theme's page on ThemeSpace, or someone who shared theirs.
-                    </p>
-                  )
-                )
-              }
-              field={(code, set, rest) => (
-                <input
-                  {...rest}
-                  aria-invalid={isWrong(code)}
-                  value={code}
-                  placeholder="KQMX-HTZR"
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  onChange={({ currentTarget: input }) => {
-                    const [text, caret] = writeCode(input.value, input.selectionStart ?? undefined);
-                    if (text !== input.value) {
-                      input.value = text;
-                      input.setSelectionRange(caret, caret);
-                    }
-                    set(text);
-                  }}
-                  onPaste={(event) => {
-                    // A field with one line would join the lines of a list.
-                    const lines = event.clipboardData.getData("text").trim().split(/\s*\n\s*/);
-                    if (lines.length < 2) return;
-                    event.preventDefault();
-                    const { value, selectionStart: from, selectionEnd: to } = event.currentTarget;
-                    set(writeCode(value.slice(0, from!) + lines.join(" ") + value.slice(to!))[0]);
-                  }}
-                />
-              )}
-            />
-          )}
-          {way === "files" && (
-        <DropBox
-          title="Theme files"
-          hint="Drop ThemeSpace .json files, or choose them"
-          action={
-            <>
-              <Import />
-              Choose files
-            </>
-          }
-          accept=".json,application/json"
-          disabled={waiting}
-          many
-          onFiles={(chosen) => void account.bringFiles(chosen)}
-        />
-          )}
-          {way === "json" && (
-        <Entries
-          title="Theme JSON"
-          one="JSON"
-          all={jsons}
-          onChange={setJsons}
-          disabled={waiting}
-          field={(json, set, rest) => (
-            <textarea
-              {...rest}
-              rows={7}
-              value={json}
-              placeholder={example}
-              onChange={(event) => set(event.currentTarget.value)}
-            />
-          )}
-        />
-          )}
+      <div className="tsp-tabs">
+        <div role="group" aria-label="How to import">
+          {ways
+            .filter(([key]) => online || key !== "codes")
+            .map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={way === key}
+                onClick={() => {
+                  setWay(key);
+                  say(undefined);
+                }}
+              >
+                {label}
+              </button>
+            ))}
         </div>
       </div>
+      {message}
+      <SignInStep account={account} />
+      <div className="tsp-fields">
+        {way === "codes" && (
+          <Entries
+            title="Theme codes or links"
+            one="code"
+            hint="From a theme's page on ThemeSpace, or someone who shared theirs."
+            all={codes}
+            onChange={setCodes}
+            disabled={waiting}
+            field={(code, set, rest) => (
+              <input
+                {...rest}
+                aria-invalid={isWrong(code)}
+                value={code}
+                placeholder="KQMX-HTZR"
+                autoComplete="off"
+                autoCapitalize="characters"
+                onChange={({ currentTarget: input }) => {
+                  const [all, caret] = writeCodes(input.value, input.selectionStart ?? undefined);
+                  if (all[0] !== input.value) {
+                    input.value = all[0];
+                    input.setSelectionRange(caret, caret);
+                  }
+                  set(...all);
+                }}
+                onPaste={(event) => {
+                  // A field with one line would join the lines of a list.
+                  const list = event.clipboardData.getData("text").trim();
+                  if (!list.includes("\n")) return;
+                  event.preventDefault();
+                  const { value, selectionStart: from, selectionEnd: to } = event.currentTarget;
+                  set(...writeCodes(value.slice(0, from!) + list + value.slice(to!))[0]);
+                }}
+              />
+            )}
+          />
+        )}
+        {way === "files" && (
+          <DropBox
+            title="Theme files"
+            hint="Drop ThemeSpace .json files, or choose them"
+            action={
+              <>
+                <Import />
+                Choose files
+              </>
+            }
+            accept=".json,application/json"
+            disabled={waiting}
+            many
+            onFiles={(chosen) => void account.bringFiles(chosen)}
+          />
+        )}
+        {way === "json" && (
+          <Entries
+            title="Theme JSON"
+            one="JSON"
+            all={jsons}
+            onChange={setJsons}
+            disabled={waiting}
+            field={(json, set, rest) => (
+              <textarea
+                {...rest}
+                rows={8}
+                value={json}
+                placeholder={example}
+                onChange={(event) => set(event.currentTarget.value)}
+              />
+            )}
+          />
+        )}
+      </div>
       <div className="tsp-row tsp-end">
+        {account.busy ? (
+          <Waiting>Looking it up…</Waiting>
+        ) : (
+          way !== "files" && (
+            <button
+              type="button"
+              className="tsp-button"
+              aria-label={`Add another ${one}`}
+              disabled={waiting || !fields.at(-1)!.trim()}
+              onClick={() => {
+                (way === "codes" ? setCodes : setJsons)([...fields, ""]);
+                say(undefined);
+              }}
+            >
+              <Add />
+              <span>
+                Add another<span className="tsp-word"> {one}</span>
+              </span>
+            </button>
+          )
+        )}
+        <span className="tsp-apart" />
         {!account.signingIn && (
           <button
             type="button"
@@ -619,13 +631,13 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
         )}
         {/* A file comes in as soon as it's chosen. */}
         {way !== "files" && (
-        <button
-          className={`tsp-button${entered.length && !waiting ? " tsp-primary" : ""}`}
-          disabled={!entered.length || waiting}
-        >
-          <Add />
-          Import
-        </button>
+          <button
+            className={`tsp-button${entered.length && !waiting ? " tsp-primary" : ""}`}
+            disabled={!entered.length || waiting}
+          >
+            <Add />
+            Import
+          </button>
         )}
       </div>
     </form>
@@ -639,7 +651,7 @@ type FieldProps = {
   "aria-label"?: string;
 };
 
-/** Fields for one kind of thing to import, and a button for one more. */
+/** Fields for one kind of thing to import. */
 function Entries({
   title,
   one,
@@ -655,8 +667,9 @@ function Entries({
   all: string[];
   onChange: (all: string[]) => void;
   disabled: boolean;
-  hint?: ReactNode;
-  field: (text: string, set: (text: string) => void, rest: FieldProps) => ReactNode;
+  hint?: string;
+  /** A field that's given several takes the first, and the others get their own. */
+  field: (text: string, set: (...texts: string[]) => void, rest: FieldProps) => ReactNode;
 }) {
   const { say } = useSession();
   const last = useRef<HTMLDivElement>(null),
@@ -665,8 +678,7 @@ function Entries({
     // One that was just added is there to type in.
     if (all.length > count.current) {
       last.current?.querySelector<HTMLElement>("input, textarea")?.focus();
-      // And the button for the next.
-      last.current?.nextElementSibling?.scrollIntoView({ block: "nearest" });
+      last.current?.scrollIntoView({ block: "nearest" });
     }
     count.current = all.length;
   }, [all.length]);
@@ -675,7 +687,7 @@ function Entries({
     say(undefined);
   };
   const show = (i: number, name?: string) =>
-    field(all[i], (text) => change(all.map((old, at) => (at === i ? text : old))), {
+    field(all[i], (...texts) => change(all.flatMap((old, at) => (at === i ? texts : old))), {
       className: "tsp-input",
       readOnly: disabled,
       spellCheck: false,
@@ -699,18 +711,7 @@ function Entries({
           </Tool>
         </div>
       ))}
-      <div className="tsp-row tsp-more">
-        {hint}
-        <button
-          type="button"
-          className="tsp-button"
-          disabled={disabled || !all[all.length - 1].trim()}
-          onClick={() => change([...all, ""])}
-        >
-          <Add />
-          Add another {one}
-        </button>
-      </div>
+      {hint && <p className="tsp-quiet">{hint}</p>}
     </div>
   );
 }
@@ -756,9 +757,9 @@ function Several({
         if (chosen.length) account.addFound(chosen);
       }}
     >
+      {message}
+      <SignInStep account={account} />
       <div className="tsp-fields">
-        {message}
-        <SignInStep account={account} />
         <div className="tsp-several">
           <label className="tsp-pick">
             <input

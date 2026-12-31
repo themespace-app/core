@@ -482,17 +482,26 @@ try {
     await page.evaluate(() => navigator.clipboard.writeText("kqmx-htzr\nkqmx-htzs\nbcdf-ghjk\n"));
     await themeCode.fill("");
     await themeCode.press("ControlOrMeta+v");
-    assert.equal(await themeCode.inputValue(), "KQMX-HTZR KQMX-HTZS BCDF-GHJK");
-    await themeCode.press("Enter");
+    const field = (n) => page.getByLabel(`Theme codes or links ${n}`);
+    assert.equal(await themeCode.inputValue(), "KQMX-HTZR");
+    assert.equal(await field(2).inputValue(), "KQMX-HTZS");
+    assert.equal(await field(3).inputValue(), "BCDF-GHJK");
+    const size = () => page.locator(".tsp-importing").evaluate((el) => el.offsetHeight);
+    const height = await size();
+    await shot("import-pasted");
+    await field(3).press("Enter");
     await page.getByRole("checkbox", { name: "All 2 themes" }).waitFor();
     await says("No shared theme has the code BCDF-GHJK.");
     await page.getByText("If it's one of your private themes, sign in to add it.").waitFor();
+    assert.equal(await size(), height, "the window keeps its size");
     await shot("import-several-codes");
     await button("Choose another").click();
+    await button("Remove code 3").click();
+    await button("Remove code 2").click();
     // Or a field for each, typed without capitals or a dash.
     await themeCode.fill("");
     assert.ok(await button("Add another code").isDisabled(), "the first is still empty");
-    await themeCode.pressSequentially("kqmxhtzr");
+    await themeCode.pressSequentially("kqmxhtzrbb");
     assert.equal(await themeCode.inputValue(), "KQMX-HTZR");
     await themeCode.press("Home");
     await page.keyboard.press("Delete");
@@ -500,9 +509,14 @@ try {
     assert.equal(await themeCode.inputValue(), "KQMX-HTZR", "the caret stays where they type");
     await button("Add another code").click();
     await page.keyboard.type("kqmxhtzs");
-    assert.equal(await page.getByLabel("Theme codes or links 2").inputValue(), "KQMX-HTZS");
+    assert.equal(await field(2).inputValue(), "KQMX-HTZS");
     await button("Add another code").click();
+    assert.equal(await size(), height, "the window keeps its size");
     await button("Remove code 3").click();
+    const tops = await page.locator(".tsp-importing > .tsp-end button").evaluateAll((all) =>
+      all.map((button) => button.offsetTop),
+    );
+    assert.equal(new Set(tops).size, 1, "its buttons fit on one row");
     await shot("import-codes");
     await button("Import").click();
     await page.getByRole("checkbox", { name: "All 2 themes" }).waitFor();

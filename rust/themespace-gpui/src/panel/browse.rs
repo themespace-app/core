@@ -60,7 +60,7 @@ impl AppearancePanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        // Importing fits its fields; browsing keeps one size as lists come and go.
+        // Both keep one size, whatever is in them.
         let browser = self.browser.as_mut()?;
         let importing = browser.importing;
         // The field that had the keyboard is gone when the page changes.
@@ -87,8 +87,10 @@ impl AppearancePanel {
             }))
             .occlude()
             .w(width)
-            .when(importing, |d| d.max_h(height))
-            .when(!importing, |d| d.h(height))
+            .h(match importing {
+                true => height.min(px(420.)),
+                false => height,
+            })
             .p(px(22.))
             .gap_2()
             .rounded(cx.theme().radius_lg)

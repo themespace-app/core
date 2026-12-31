@@ -225,7 +225,6 @@ impl App {
             .unwrap();
         cx.run_until_parked();
     }
-    /// Replaces what a field holds.
     /// All of what the field with the keyboard holds.
     #[cfg(feature = "online")]
     fn copied(&self, cx: &mut TestAppContext) -> String {
@@ -241,6 +240,7 @@ impl App {
         cx.run_until_parked();
     }
 
+    /// Replaces what a field holds.
     fn fill(&self, label: &str, text: &str, cx: &mut TestAppContext) {
         // Each way to import has a page of its own.
         for (start, way) in [("Theme codes", "Codes"), ("Theme JSON", "JSON")] {
@@ -1156,28 +1156,31 @@ mod online {
         app.fill("Theme codes or links", "BBBB-BBBD", cx);
         app.press("enter", cx);
         assert!(app.shows("No shared theme has the code BBBB-BBBD.", cx));
-        // A list that's pasted has a line for each.
+        // A list that's pasted gets a field for each.
         let nord = cx.update(|cx| settings(cx).code("nord").unwrap().to_owned());
         let list = format!("bbbb-bbbc\n{nord}\n");
         app.fill("Theme codes or links", &list, cx);
+        assert_eq!(app.copied(cx), nord, "the last one has the keyboard");
         app.press("enter", cx);
         assert!(app.shows("All 2 themes", cx));
         app.click("Choose another", cx);
+        app.click("Remove code 2", cx);
         // A field for each, typed without capitals or a dash.
         app.fill("Theme codes or links", "", cx);
         assert!(app.disabled("Add another code", cx));
-        app.type_text("bbbbbbbc", cx);
+        // It stops at eight.
+        app.type_text("bbbbbbbcdf", cx);
         assert_eq!(app.copied(cx), "BBBB-BBBC");
         // The caret stays where they type.
-        app.press("home", cx);
-        app.press("delete", cx);
-        app.type_text("b", cx);
-        app.type_text("c", cx);
-        assert_eq!(app.copied(cx), "BCBBBBBBC");
-        app.press("home", cx);
-        app.press("right", cx);
-        app.press("delete", cx);
-        assert_eq!(app.copied(cx), "BBBB-BBBC");
+        for (typed, shown) in [("cd", "CDBB-BBBC"), ("bb", "BBBB-BBBC")] {
+            app.press("home", cx);
+            app.press("delete", cx);
+            app.press("delete", cx);
+            for letter in typed.chars() {
+                app.type_text(&letter.to_string(), cx);
+            }
+            assert_eq!(app.copied(cx), shown);
+        }
         app.click("Add another code", cx);
         app.type_text(&nord.to_lowercase(), cx);
         app.click("Add another code", cx);
