@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx react-scripts build", "dev": "npx react-scripts start", "start": "npx serve -s -l $PORT build" }

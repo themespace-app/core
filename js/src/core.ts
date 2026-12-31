@@ -1,6 +1,7 @@
 export { readCode, showCode } from "../../lib/codes";
 export { parseTheme, type Appearance, type Palette, type Theme } from "../../lib/theme";
 export { createCatalog, everything, pick, themespace, tinted, type Catalog } from "./core/catalog";
+export { collections, community, type Collection } from "./core/collections";
 export {
   change,
   controls,
@@ -29,13 +30,11 @@ export {
 } from "./core/draft";
 export { readPasted, themeLink, uploadLink, type Pasted } from "./core/link";
 export {
-  canOpenPrivate,
   defaultServer,
   explore,
   lookUp,
   lookUpPublished,
   NoTheme,
-  openPrivate,
   savedThemes,
   signIn,
   signOut,
@@ -52,10 +51,12 @@ export {
   exportThemes,
   insert,
   insertAll,
+  isFavorite,
   mainList,
   readSettings,
   remove,
   search,
+  setFavorite,
   startWith,
   uses,
   type Added,

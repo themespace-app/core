@@ -1,0 +1,1 @@
+{ "uses": ["svelte"], "build": "npx svelte-kit sync && npx svelte-check && npx vite build", "dev": "npx vite dev --port $PORT --strictPort", "start": "node build", "server": true }

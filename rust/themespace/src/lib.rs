@@ -1,6 +1,8 @@
 #![doc = include_str!("../README.md")]
 
+mod bring;
 mod catalog;
+mod collections;
 mod color;
 mod colors;
 mod controls;
@@ -22,7 +24,9 @@ use std::{collections::BTreeMap, env, fmt, path::Path};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
 use serde_json::Value;
 
+pub use bring::{Bring, Brought};
 pub use catalog::Catalog;
+pub use collections::Collection;
 pub use color::Color;
 pub use colors::Colors;
 pub use controls::{CONTROLS, Control, StyleChanges};
@@ -44,6 +48,21 @@ pub fn app_name() -> String {
     // Linux adds this once an update has replaced the running program.
     let name = name.strip_suffix(" (deleted)").unwrap_or(&name);
     if name.is_empty() { "app" } else { name }.to_owned()
+}
+
+/// Saves a text file to someone's downloads, for the panels in a web page.
+#[cfg(target_family = "wasm")]
+#[doc(hidden)]
+pub fn download(name: &str, text: &str) -> Option<()> {
+    use wasm_bindgen::JsCast as _;
+    let page = web_sys::window()?.document()?;
+    let link = page.create_element("a").ok()?;
+    let text: String = text.bytes().map(|b| format!("%{b:02X}")).collect();
+    let address = format!("data:application/json,{text}");
+    link.set_attribute("href", &address).ok()?;
+    link.set_attribute("download", name).ok()?;
+    link.dyn_into::<web_sys::HtmlElement>().ok()?.click();
+    Some(())
 }
 
 /// Why a theme file was refused, in words for the person who chose it.

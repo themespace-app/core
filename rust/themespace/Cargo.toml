@@ -11,13 +11,21 @@ keywords = ["theme", "color", "palette", "gui"]
 
 [features]
 # Looks up theme codes and published themes on themespace.app.
-online = ["dep:ureq"]
+online = ["dep:ureq", "dep:web-time"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 unicode-normalization = "0.1"
-ureq = { version = "3", features = ["json"], optional = true }
+# The standard library's clock, and a web page's where that has none.
+web-time = { version = "1", optional = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+ureq = { version = "3", optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlElement", "Storage", "Window", "XmlHttpRequest"] }
+wasm-bindgen = "0.2"
 
 [[test]]
 name = "online"

@@ -1,8 +1,8 @@
 use themespace::{
     Added,
     Appearance::{Dark, Light},
-    CONTROLS, Catalog, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview, read_code,
-    show_code, theme_link, upload_link,
+    Bring, CONTROLS, Catalog, Collection, Color, Mode, Pasted, ROLES, Settings, Tab, Theme,
+    preview, read_code, show_code, theme_link, upload_link,
 };
 
 fn nord() -> Theme {
@@ -211,18 +211,51 @@ fn codes_are_read_however_someone_types_them() {
 fn search_looks_at_names_and_authors() {
     let mut settings = Settings::default();
     settings.add(mine("mine"), None);
-    let ids = |tab, query| -> Vec<String> {
+    let ids = |settings: &Settings, tab, query| -> Vec<String> {
         settings
             .search(tab, query)
             .iter()
             .map(|t| t.id.clone())
             .collect()
     };
-    assert_eq!(ids(Tab::Mine, ""), ["mine"]);
-    assert_eq!(ids(Tab::All, "").len(), Theme::all().len() + 1);
-    assert_eq!(ids(Tab::All, "MOCHA cat"), ["catppuccin-mocha"]);
-    assert!(ids(Tab::All, "Bram de Haan").len() >= 10, "by author");
-    assert!(ids(Tab::All, "no such theme").is_empty());
+    assert_eq!(ids(&settings, Tab::Mine, ""), ["mine"]);
+    assert_eq!(ids(&settings, Tab::All, "").len(), Theme::all().len() + 1);
+    assert_eq!(ids(&settings, Tab::All, "MOCHA cat"), ["catppuccin-mocha"]);
+    assert!(
+        ids(&settings, Tab::All, "Bram de Haan").len() >= 10,
+        "by author"
+    );
+    assert!(ids(&settings, Tab::All, "no such theme").is_empty());
+    assert_eq!(
+        ids(&settings, Tab::InUse, ""),
+        ["mine"],
+        "once, though it's for both"
+    );
+    settings.choose_for("nord", Light);
+    assert_eq!(ids(&settings, Tab::InUse, ""), ["nord", "mine"]);
+}
+
+#[test]
+fn favorites_are_kept_with_the_settings() {
+    let mut settings = Settings::default();
+    let plain = serde_json::to_string(&settings).unwrap();
+    assert!(!plain.contains("favorites"), "older files read the same");
+    settings.insert(mine("mine"), None);
+    for id in ["nord", "mine", "dracula", "nord"] {
+        settings.set_favorite(id, true);
+    }
+    settings.set_favorite("dracula", false);
+    let saved = serde_json::to_string(&settings).unwrap();
+    let mut settings: Settings = serde_json::from_str(&saved).unwrap();
+    let ids = |settings: &Settings| -> Vec<String> {
+        let list = settings.search(Tab::Favorites, "");
+        list.iter().map(|t| t.id.clone()).collect()
+    };
+    assert_eq!(ids(&settings), ["nord", "mine"], "the last starred first");
+    assert!(settings.is_favorite("nord") && !settings.is_favorite("dracula"));
+    settings.remove("mine");
+    assert!(!settings.is_favorite("mine"));
+    assert_eq!(ids(&settings), ["nord"]);
 }
 
 #[test]
@@ -322,6 +355,14 @@ fn the_react_package_and_this_crate_agree() {
     let ours: serde_json::Value = serde_json::from_str(&written(&settings)).unwrap();
     assert_eq!(ours, file["settings"]);
     assert_eq!(settings.code("mine"), Some("KQMXHTZR"));
+    let collections: Vec<_> = Collection::all()
+        .iter()
+        .map(|c| {
+            let ids: Vec<_> = c.themes.iter().map(|t| t.id.as_str()).collect();
+            serde_json::json!([c.name, ids.join(" ")])
+        })
+        .collect();
+    assert_eq!(serde_json::Value::from(collections), file["collections"]);
     for (appearance, name) in [(Light, "light"), (Dark, "dark")] {
         let colors: serde_json::Value = settings
             .colors(appearance)
@@ -482,4 +523,77 @@ fn a_link_can_carry_the_whole_theme() {
             "This link is incomplete. Copy all of it."
         );
     }
+}
+
+/// What `text` brings, by name, and what it says about the rest.
+fn typed(text: &str) -> (Vec<String>, Option<String>) {
+    let bring = Bring::typed(text, true);
+    assert!(!bring.asks(), "{text}");
+    let brought = bring.done();
+    let names = brought.themes.into_iter().map(|added| added.theme.name);
+    (names.collect(), brought.problem)
+}
+
+#[test]
+fn many_themes_can_be_brought_in_at_once() {
+    let names = |names: &[&str]| names.iter().map(|&n| n.to_owned()).collect::<Vec<_>>();
+    let settings = Settings::default();
+    let code = |id| settings.code(id).unwrap().to_owned();
+    let (nord, dracula) = (code("nord"), code("dracula"));
+    let both = (names(&["Nord", "Dracula"]), None);
+    let link = |code: &str| format!("https://themespace.app/themes/{code}");
+    for between in [" ", ", ", "\n", " \n, "] {
+        assert_eq!(typed(&format!("{nord}{between}{dracula}")), both);
+        let links = format!("{}{between}{}", link(&nord), link(&dracula));
+        assert_eq!(typed(&links), both);
+    }
+    // One code, however it's typed, and each theme once.
+    let spaced = format!("{} {}", &nord[..2], &nord[2..]);
+    assert_eq!(typed(&spaced), (names(&["Nord"]), None));
+    assert_eq!(typed(&format!("{nord} {nord}")).0, names(&["Nord"]));
+
+    let not = "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without \
+        vowels, like SHJLK or KQMX-HTZR.";
+    assert_eq!(typed("hello there"), (vec![], Some(not.to_owned())));
+    let (some, problem) = typed(&format!("{nord} hello {}", link("oops")));
+    assert_eq!(some, names(&["Nord"]));
+    let which = " (hello, https://themespace.app/themes/oops)";
+    assert_eq!(problem.unwrap(), format!("{not}{which}"));
+
+    // Offline there's nowhere to open a code.
+    let offline = Bring::typed(&nord, false).done();
+    assert_eq!(
+        offline.problem.as_deref(),
+        Some("That isn't a theme's JSON.")
+    );
+    assert!(Bring::typed("kqmx-htzr", true).asks());
+}
+
+#[test]
+fn many_files_can_be_brought_in_at_once() {
+    let theme = |name: &str| {
+        let mut theme = nord();
+        theme.name = name.to_owned();
+        theme.to_json()
+    };
+    let file = |name: &str, text: &str| (name.to_owned(), Ok(text.to_owned()));
+    let brought = Bring::files(vec![
+        file("a.json", &format!("\u{feff}{}", theme("A"))),
+        file("list.json", &format!("[{},{}]", theme("B"), theme("C"))),
+        file("broken.json", "{"),
+    ])
+    .done();
+    let names: Vec<_> = brought.themes.iter().map(|a| &a.theme.name[..]).collect();
+    assert_eq!(names, ["A", "B", "C"]);
+    let broken = "That JSON is incomplete or has a mistake in it.";
+    assert_eq!(brought.problem.unwrap(), format!("broken.json: {broken}"));
+    let one = Bring::files(vec![file("broken.json", "{")]).done();
+    assert_eq!(one.problem.as_deref(), Some(broken));
+    let mixed = Bring::files(vec![
+        file("a.json", "{"),
+        file("b.json", "[]"),
+        file("c", "x"),
+    ]);
+    let problem = mixed.done().problem.unwrap();
+    assert_eq!(problem, "These couldn't be opened: a.json, b.json, c.");
 }

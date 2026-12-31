@@ -1,0 +1,1 @@
+{ "uses": ["web"], "build": "npx vite build && npx vite build --ssr src/entry.preview.tsx", "dev": "npx vite --mode ssr --port $PORT --strictPort", "start": "npx vite preview --port $PORT --strictPort", "server": true }

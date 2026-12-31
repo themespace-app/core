@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx astro build", "dev": "npx astro dev --port $PORT", "start": "npx astro preview --port $PORT", "server": true }

@@ -24,6 +24,8 @@ export type Settings = {
   light: Theme;
   dark: Theme;
   added: Added[];
+  /** The IDs of the themes with a star, the last starred first. */
+  favorites: string[];
 };
 
 export const appearances = ["light", "dark"] as const;
@@ -34,6 +36,7 @@ export const startWith = (catalog: Catalog): Settings => ({
   light: catalog.fallback("light"),
   dark: catalog.fallback("dark"),
   added: [],
+  favorites: [],
 });
 export const defaultSettings: Settings = startWith(everything);
 
@@ -49,6 +52,13 @@ export const uses = (settings: Settings, id: string, appearance: Appearance) =>
   settings[appearance].id === id;
 export const isOwn = (settings: Settings, id: string) =>
   settings.added.some((a) => a.theme.id === id);
+
+export const isFavorite = (settings: Settings, id: string) => settings.favorites.includes(id);
+/** Gives a theme a star, or takes it away. */
+export function setFavorite(settings: Settings, id: string, starred: boolean): Settings {
+  const others = settings.favorites.filter((other) => other !== id);
+  return { ...settings, favorites: starred ? [id, ...others] : others };
+}
 
 /** The code that stands for a theme, if it's known. */
 export function codeFor(
@@ -201,6 +211,7 @@ export function remove(
     light: or("light"),
     dark: or("dark"),
     added: settings.added.filter((a) => a.theme.id !== id),
+    favorites: settings.favorites.filter((other) => other !== id),
   };
 }
 
@@ -248,11 +259,13 @@ export function readSettings(value: unknown, catalog: Catalog = everything): Set
         ...(item.private === true && { private: true }),
       });
   }
+  const favorites = Array.isArray(saved.favorites) ? saved.favorites : [];
   return {
     mode: saved.mode === "light" || saved.mode === "dark" ? saved.mode : "system",
     changes,
     light: slot("light"),
     dark: slot("dark"),
     added,
+    favorites: [...new Set(favorites.filter((id): id is string => typeof id === "string"))],
   };
 }

@@ -1,0 +1,7 @@
+/* Stencil looks for the file itself, not for what a package exports. */
+@import "~@themespace/web/dist/styles.css";
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

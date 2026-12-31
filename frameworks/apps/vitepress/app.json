@@ -1,0 +1,1 @@
+{ "uses": ["vue"], "build": "npx vitepress build", "dev": "npx vitepress dev --port $PORT --strictPort", "start": "npx vitepress preview --port $PORT", "server": "start" }

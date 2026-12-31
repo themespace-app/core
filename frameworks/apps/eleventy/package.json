@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "@hotwired/turbo": "8.0.23", "@themespace/web": "file:../packs/web.tgz" },
+  "devDependencies": { "@11ty/eleventy": "3.2.0", "serve": "14.2.8" }
+}

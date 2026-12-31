@@ -1,0 +1,1 @@
+{ "uses": ["web"], "check": "nice npx tauri build --debug --no-bundle && node \"$(dirname \"$CHECK\")/apps/electron/hidden.mjs\" node check.mjs \"${CARGO_TARGET_DIR:-src-tauri/target}/debug/notebook\"" }

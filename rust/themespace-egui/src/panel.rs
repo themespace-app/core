@@ -1,12 +1,13 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use egui::{
     Align, Button, Layout, Popup, PopupCloseBehavior, Rect, Response, RichText, Role as Kind,
-    Sense, Slider, Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Sense, Slider, Stroke, StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo, pos2,
+    vec2,
 };
 use themespace::{
-    Added, Appearance, CONTROLS, Color, Colors, Draft, GROUPS, Mode, Pasted, ROLES, Settings,
-    Shade, Tab, Theme,
+    Added, Appearance, Bring, Brought, CONTROLS, Collection, Color, Colors, Draft, GROUPS, Mode,
+    ROLES, Settings, Shade, Tab, Theme,
     hub::{Hub, Keep},
     show_code, theme_link, upload_link,
 };
@@ -24,7 +25,7 @@ use crate::files;
 #[cfg(any(feature = "online", feature = "files"))]
 use crate::waiting::Waiting;
 #[cfg(feature = "online")]
-use themespace::online::{self, Asked, Found, Login, Opened, SignIn};
+use themespace::online::{self, Asked, Found, Login, SignIn};
 
 mod account;
 mod browse;
@@ -62,7 +63,7 @@ pub struct AppearancePanel {
     pub sliders: bool,
     /// Adding and making themes over the app, instead of in place of the panel.
     pub popup: bool,
-    /// Explore, codes and links from ThemeSpace, signing in and uploading. The
+    /// Themes people publish, codes and links from ThemeSpace, signing in and uploading. The
     /// server is asked only when someone uses one of them.
     #[cfg(feature = "online")]
     pub online: bool,
@@ -94,7 +95,7 @@ pub struct AppearancePanel {
     #[cfg(feature = "online")]
     explore: Explore,
     #[cfg(feature = "online")]
-    lookup: Option<(Wanted, Waiting<Opened>)>,
+    lookup: Option<(String, Waiting<Brought>)>,
     #[cfg(feature = "online")]
     saved: Saved,
     #[cfg(feature = "online")]
@@ -107,16 +108,13 @@ pub struct AppearancePanel {
     /// The file "Export your themes" is saving.
     #[cfg(feature = "files")]
     saving: Option<Waiting<Option<String>>>,
-    /// The file "Import themes" is opening.
-    #[cfg(feature = "files")]
-    opening: Option<Waiting<Option<String>>>,
 }
 
 #[cfg(feature = "online")]
 #[derive(Clone, Debug)]
 struct SigningIn {
-    /// The code to try again afterwards.
-    code: Option<String>,
+    /// What was typed, to open again afterwards.
+    entered: Option<String>,
     step: Step,
 }
 
@@ -133,7 +131,8 @@ enum Step {
 enum Message {
     Done(String),
     Problem(String),
-    /// A code that opened nothing, which signing in may change.
+    /// A code that opened nothing, which signing in may change. Then what was typed, to
+    /// open again.
     #[cfg(feature = "online")]
     Locked(String, String),
 }
@@ -142,13 +141,48 @@ enum Message {
 #[derive(Clone, Debug, Default)]
 struct Browser {
     tab: Tab,
+    /// The open collection. Without one, that tab lists them all.
+    collection: Option<&'static str>,
+    /// Leaves out themes that are only for the other one.
+    side: Option<Appearance>,
+    /// The favorites as the tab was opened, so one that loses its star doesn't jump away.
+    starred: Vec<String>,
     query: String,
     shown: usize,
     import: Option<Import>,
-    /// What a code or link turned out to be.
-    found: Option<Added>,
+    /// What was brought in, before someone decides.
+    found: Vec<Added>,
+    /// The ones of those that aren't ticked, by their place in the list.
+    left: BTreeSet<usize>,
+    /// The keyboard was put on "Try it".
+    ready: bool,
     /// So typing goes to the search at once.
     focused: bool,
+}
+
+impl Browser {
+    fn open(&mut self, tab: Tab, settings: &Settings) {
+        let favorites = settings.search(Tab::Favorites, "").into_iter();
+        self.starred = favorites.map(|t| t.id.clone()).collect();
+        self.tab = tab;
+        self.collection = None;
+        self.shown = PAGE;
+    }
+
+    /// Looking through what people published.
+    #[cfg(feature = "online")]
+    fn is_published(&self) -> bool {
+        self.tab == Tab::Collections && self.collection == Some(Collection::COMMUNITY)
+    }
+
+    /// Choosing a collection, instead of a theme.
+    fn is_choosing(&self) -> bool {
+        self.tab == Tab::Collections && self.collection.is_none()
+    }
+
+    fn fits(&self, theme: &Theme) -> bool {
+        self.side.is_none_or(|side| theme.palette(side).is_some())
+    }
 }
 
 /// What's been entered to import.
@@ -157,7 +191,7 @@ struct Import {
     code: String,
     json: String,
     #[cfg(feature = "files")]
-    file: Option<Waiting<Option<String>>>,
+    file: Option<Waiting<Vec<files::Named<String>>>>,
 }
 
 #[cfg(feature = "online")]
@@ -169,15 +203,6 @@ struct Explore {
     problem: Option<String>,
     waiting: Option<(String, Waiting<Vec<Found>>)>,
     typed_at: f64,
-}
-
-/// What was pasted that only ThemeSpace can open.
-#[cfg(feature = "online")]
-#[derive(Clone, Debug)]
-enum Wanted {
-    Code(String),
-    /// The ID in a link to a published theme.
-    Published(String),
 }
 
 /// The themes of the account someone's signed in to.
@@ -196,6 +221,8 @@ struct Entry {
     theme: Theme,
     code: Option<String>,
     private: bool,
+    /// On ThemeSpace, and not in this app until someone uses it.
+    is_found: bool,
 }
 
 impl Entry {
@@ -205,6 +232,7 @@ impl Entry {
             theme: theme.clone(),
             code: settings.code(&theme.id).map(str::to_owned),
             private: added.is_some_and(|a| a.private),
+            is_found: false,
         }
     }
 }
@@ -216,6 +244,7 @@ impl From<&Found> for Entry {
             theme: found.theme.clone(),
             code: Some(found.code.clone()),
             private: found.private,
+            is_found: true,
         }
     }
 }
@@ -225,6 +254,7 @@ enum Act {
     Use(Option<Appearance>),
     Customize,
     Edit,
+    Star(bool),
     CopyCode(String),
     CopyLink(String),
     CopyJson,
@@ -270,8 +300,6 @@ impl Default for AppearancePanel {
             signing_in: None,
             #[cfg(feature = "files")]
             saving: None,
-            #[cfg(feature = "files")]
-            opening: None,
         }
     }
 }
@@ -293,7 +321,7 @@ impl AppearancePanel {
             self.finish_sign_in(ui);
         }
         #[cfg(feature = "files")]
-        self.finish_files(ui, settings);
+        self.finish_files(settings);
         self.hear(ui, settings);
         let colors = self.colors(ui, settings);
         if self.popup {

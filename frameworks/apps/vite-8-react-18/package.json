@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "@themespace/react": "file:../packs/js.tgz", "react": "18.3.1", "react-dom": "18.3.1" },
+  "devDependencies": { "@types/react": "18.3.33", "@types/react-dom": "18.3.7", "@vitejs/plugin-react": "6.4.0", "typescript": "5.9.3", "vite": "8.4.6" }
+}

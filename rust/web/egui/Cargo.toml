@@ -1,0 +1,23 @@
+[package]
+name = "themespace-egui-web"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "links", "persistence"] }
+serde_json = "1"
+themespace-egui = { path = "../../themespace-egui", features = ["online"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Document", "HtmlCanvasElement", "Location", "Window"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# Its own workspace, so building for the web changes nothing for the crates.
+[workspace]

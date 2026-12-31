@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx tsc && npx remix vite:build", "dev": "npx remix vite:dev --port $PORT --strictPort", "start": "npx remix-serve build/server/index.js", "server": true }

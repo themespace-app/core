@@ -1,0 +1,4 @@
+:root {
+  --vp-c-bg: var(--background);
+  --vp-c-text-1: var(--foreground);
+}

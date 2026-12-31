@@ -1,0 +1,1 @@
+{ "uses": ["web"], "build": "npx eleventy", "dev": "npx eleventy --serve --port=$PORT", "start": "npx serve _site -l $PORT", "server": true }

@@ -4,6 +4,7 @@ import test from "node:test";
 import { presets } from "../../lib/theme";
 import { createCatalog, everything, pick, themespace, tinted } from "../src/core/catalog";
 import { snapshot } from "../src/core/css";
+import { bring, files, typed } from "../src/core/bring";
 import { readPasted, uploadLink } from "../src/core/link";
 import {
   add,
@@ -115,4 +116,48 @@ test("links that carry a theme are the ones the Rust crate reads", async () => {
     assert.deepEqual(readPasted(link), { theme }, id);
     assert.equal(uploadLink("https://themespace.app/", theme), link, id);
   }
+});
+
+/** What someone's text or files bring, by name, and what's said about the rest. */
+const brought = async (items: ReturnType<typeof typed>) => {
+  const { themes, problem } = await bring(items, everything, "http://127.0.0.1:1");
+  return [themes.map((added) => added.theme.name), problem];
+};
+
+test("many themes can be brought in at once, as in the Rust crate", async () => {
+  await everything.load();
+  const [nord, dracula] = ["nord", "dracula"].map((id) => everything.codeOf(id)!);
+  const link = (code: string) => `https://themespace.app/themes/${code}`;
+  for (const between of [" ", ", ", "\n", " \n, "]) {
+    assert.deepEqual(await brought(typed(nord + between + dracula, true)), [["Nord", "Dracula"], undefined]);
+    assert.deepEqual(await brought(typed(link(nord) + between + link(dracula), true)), [["Nord", "Dracula"], undefined]);
+  }
+  assert.deepEqual(await brought(typed(`${nord.slice(0, 2)} ${nord.slice(2)}`, true)), [["Nord"], undefined]);
+  assert.deepEqual(await brought(typed(`${nord} ${nord}`, true)), [["Nord"], undefined]);
+  const not = "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.";
+  assert.deepEqual(await brought(typed("hello there", true)), [[], not]);
+  assert.deepEqual(await brought(typed(`${nord} hello ${link("oops")}`, true)), [
+    ["Nord"],
+    `${not} (hello, https://themespace.app/themes/oops)`,
+  ]);
+  assert.deepEqual(await brought(typed(nord, false)), [[], "That isn't a theme's JSON."]);
+});
+
+test("many files can be brought in at once, as in the Rust crate", async () => {
+  const theme = (name: string) => JSON.stringify({ ...nord, id: name, name });
+  const file = (name: string, text: string) => new File([text], name);
+  const broken = "That JSON is incomplete or has a mistake in it.";
+  assert.deepEqual(
+    await brought(await files([
+      file("a.json", "\ufeff" + theme("A")),
+      file("list.json", `[${theme("B")},${theme("C")}]`),
+      file("broken.json", "{"),
+    ])),
+    [["A", "B", "C"], `broken.json: ${broken}`],
+  );
+  assert.deepEqual(await brought(await files([file("broken.json", "{")])), [[], broken]);
+  assert.deepEqual(await brought(await files([file("a.json", "{"), file("b.json", "[]"), file("c", "x")])), [
+    [],
+    "These couldn't be opened: a.json, b.json, c.",
+  ]);
 });

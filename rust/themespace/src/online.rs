@@ -1,15 +1,15 @@
 //! Themes from [ThemeSpace](https://themespace.app). These calls wait for an
-//! answer, so make them away from the thread that draws. They send only what
+//! answer, so make them away from the thread that draws. A web page has only that one,
+//! so there it stops for a moment. They send only what
 //! was typed, a code or a search, and the person's sign-in if an app passes it.
 
-use std::time::Duration;
-
 use serde_json::Value;
-use ureq::{Body, http::Response};
 
 pub mod account;
+mod http;
 mod sign_in;
 pub use crate::app_name;
+use http::{Answer, Question};
 pub use sign_in::{Asked, Login, SignIn, Stopped};
 
 use crate::{Error, Theme, read_code, show_code};
@@ -111,15 +111,6 @@ fn unreadable() -> Error {
     Error("ThemeSpace sent something this app can't read. Try updating it.".to_owned())
 }
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(15)))
-        .max_redirects(0)
-        .user_agent(concat!("themespace-rust/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .into()
-}
-
 fn address(server: &str, path: &str) -> String {
     format!("{}{path}", server.trim_end_matches('/'))
 }
@@ -131,30 +122,53 @@ fn get(
     query: &[(&str, &str)],
     login: Option<&Login>,
 ) -> Result<Option<Value>, Error> {
-    let mut request = agent()
-        .get(address(server, path))
-        .query_pairs(query.iter().copied());
-    if let Some(login) = login {
-        request = request.header("Authorization", login.header());
+    let mut address = address(server, path);
+    for (i, (name, value)) in query.iter().enumerate() {
+        let before = if i == 0 { '?' } else { '&' };
+        address += &format!("{before}{name}={}", escaped(value));
     }
-    match request.call() {
-        Err(ureq::Error::StatusCode(404)) => Ok(None),
+    let answer = http::ask(Question {
+        method: "GET",
+        address: &address,
+        login: login.map(Login::header),
+        body: None,
+    });
+    match answer {
+        Some(Answer { status: 404, .. }) => Ok(None),
         answer => read(answer).map(Some),
     }
 }
 
-fn read(answer: Result<Response<Body>, ureq::Error>) -> Result<Value, Error> {
+/// Text as it goes in an address.
+fn escaped(text: &str) -> String {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b"-._~".contains(&b);
+    let bytes = text.bytes();
+    bytes
+        .map(|b| {
+            if plain(b) {
+                char::from(b).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
+}
+
+fn read(answer: Option<Answer>) -> Result<Value, Error> {
     match answer {
-        Ok(mut response) if response.status().is_success() => {
-            let text = response.body_mut().read_to_string().map_err(|_| {
+        Some(Answer {
+            status: 200..=299,
+            text,
+        }) => {
+            let text = text.ok_or_else(|| {
                 Error("The connection to ThemeSpace was lost. Try again.".to_owned())
             })?;
             serde_json::from_str(&text).map_err(|_| unreadable())
         }
-        Err(ureq::Error::StatusCode(_)) | Ok(_) => Err(Error(
+        Some(_) => Err(Error(
             "ThemeSpace couldn't answer just now. Try again in a minute.".to_owned(),
         )),
-        Err(_) => Err(Error(
+        None => Err(Error(
             "Couldn't reach ThemeSpace. Check your connection and try again.".to_owned(),
         )),
     }

@@ -1,0 +1,1 @@
+{ "uses": ["solid"], "build": "npx vite build", "dev": "npx vite dev --port $PORT --strictPort", "start": "node .output/server/index.mjs", "server": true }

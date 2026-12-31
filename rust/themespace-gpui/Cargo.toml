@@ -25,6 +25,12 @@ gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "c
 image = { version = "0.25", default-features = false }
 serde_json = "1"
 themespace = { version = "0.1.0", path = "../themespace" }
+# GPUI's clock: the standard one, and a web page's where that has none.
+web-time = "1"
+
+# GPUI can't ask for a file in a web page.
+[target.'cfg(target_family = "wasm")'.dependencies]
+rfd = "0.18"
 
 [dev-dependencies]
 # With syntax highlighting, because gpui-kit only then reads every name in its theme format.

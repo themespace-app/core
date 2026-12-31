@@ -395,7 +395,7 @@ impl AppearancePanel {
     /// Takes the theme's colours from a picture, chosen or dropped.
     #[cfg(feature = "files")]
     fn image_box(&mut self, ui: &mut Ui, editor: &mut Editor) {
-        let mut picked = editor.image.as_ref().and_then(Waiting::take);
+        let picked = editor.image.as_ref().and_then(Waiting::take);
         if picked.is_some() {
             editor.image = None;
         }
@@ -428,8 +428,7 @@ impl AppearancePanel {
         });
         ui.add_space(2.0);
         if let Some(file) = ui.input(|i| i.raw.dropped_files.first().cloned()) {
-            let bytes = file.bytes().map_err(themespace::Error);
-            picked = Some(bytes.and_then(|bytes| files::image(&bytes)).map(Some));
+            editor.image = Some(files::dropped(ui.ctx(), file, files::image));
         }
         let problem = match picked {
             Some(Ok(Some(pixels))) => editor.draft.use_image(&pixels).err(),

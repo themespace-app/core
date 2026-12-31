@@ -71,8 +71,19 @@ pub(crate) fn badge(painter: &Painter, center: Pos2, appearance: Appearance, ui:
     let (back, front) = (visuals.panel_fill, visuals.text_color());
     let edge = visuals.widgets.noninteractive.bg_stroke;
     painter.circle(center, 9.0, back, edge);
+    side(painter, center, Some(appearance), front, back);
+}
+
+/// A sun, a moon, or half of a circle for both, `behind` which is one color.
+pub(crate) fn side(
+    painter: &Painter,
+    center: Pos2,
+    appearance: Option<Appearance>,
+    front: Color32,
+    behind: Color32,
+) {
     match appearance {
-        Appearance::Light => {
+        Some(Appearance::Light) => {
             painter.circle_filled(center, 2.6, front);
             for i in 0..8 {
                 let way = Vec2::angled(i as f32 * FRAC_PI_4);
@@ -80,9 +91,16 @@ pub(crate) fn badge(painter: &Painter, center: Pos2, appearance: Appearance, ui:
                 painter.line_segment(ray, Stroke::new(1.2, front));
             }
         }
-        Appearance::Dark => {
+        Some(Appearance::Dark) => {
             painter.circle_filled(center, 4.8, front);
-            painter.circle_filled(center + vec2(2.4, -2.0), 3.9, back);
+            painter.circle_filled(center + vec2(2.4, -2.0), 3.9, behind);
+        }
+        None => {
+            painter.circle_stroke(center, 5.4, Stroke::new(1.3, front));
+            let left = Rect::from_min_max(center - vec2(6.0, 6.0), center + vec2(0.0, 6.0));
+            painter
+                .with_clip_rect(left.intersect(painter.clip_rect()))
+                .circle_filled(center, 5.4, front);
         }
     }
 }

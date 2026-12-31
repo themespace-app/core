@@ -1,0 +1,1 @@
+{ "uses": ["vue"], "build": "npx nuxt build", "dev": "npx nuxt dev --port $PORT", "start": "node .output/server/index.mjs", "server": true }

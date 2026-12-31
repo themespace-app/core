@@ -35,6 +35,15 @@ const holds = (b: Box, x: number, y: number) =>
   x >= b.left && x < b.right && y >= b.top && y < b.bottom;
 const boxOf = ({ left, top, right, bottom }: DOMRect): Box => ({ left, top, right, bottom });
 
+/** What's here, the topmost first, inside components' shadow roots too. */
+const allAt = (root: Document | ShadowRoot, x: number, y: number): Element[] =>
+  root.elementsFromPoint(x, y).flatMap((el) =>
+    root !== document && !root.contains(el) ? [] : el.shadowRoot ? [...allAt(el.shadowRoot, x, y), el] : [el],
+  );
+/** A shadow root's own elements are inside its component. */
+const parentOf = (el: Element): Element | null =>
+  el.parentElement ?? (el.getRootNode() as ShadowRoot).host ?? null;
+
 let pen: CanvasRenderingContext2D | null | undefined;
 const mixed = new Map<string, number[]>();
 /** The pixel that colours leave when each is painted over the last, whatever CSS calls them. */
@@ -78,9 +87,9 @@ export class Drawn {
 
   /** The topmost thing here, and which of the theme's colours it's in. */
   under(x: number, y: number): Thing | undefined {
-    const here = document
-      .elementsFromPoint(x, y)
-      .filter((el) => !this.ours?.contains(el) && el.checkVisibility({ opacityProperty: true }));
+    const here = allAt(document, x, y).filter(
+      (el) => !this.ours?.contains(el) && el.checkVisibility({ opacityProperty: true }),
+    );
     // The body's background fills the window, even where the body doesn't reach.
     if (!here.includes(document.body)) here.splice(-1, 0, document.body);
     for (const el of here)
@@ -101,7 +110,7 @@ export class Drawn {
           if (shade?.name === name)
             found.set([box.left, box.top, box.right, box.bottom].map(Math.round).join(), box);
       if (el.matches(pictures) || this.isIcon(el)) return;
-      for (const child of el.children) walk(child);
+      for (const child of [...(el.shadowRoot?.children ?? []), ...el.children]) walk(child);
     };
     walk(document.documentElement);
     return [...found.values()];
@@ -118,7 +127,7 @@ export class Drawn {
     if (!el) return this.view;
     let clip = this.clips.get(el);
     if (!clip) {
-      const parent = el.parentElement;
+      const parent = parentOf(el);
       clip = this.style(el).position === "fixed" ? this.view : this.clip(parent);
       // What the page's own two elements do with overflow, the window does.
       const page = !parent || parent === document.documentElement || parent === document.body;
@@ -143,7 +152,7 @@ export class Drawn {
   /** The colour behind what's in an element. */
   private behind(el: Element | null): string[] {
     const colors: string[] = [];
-    for (; el; el = el.parentElement) {
+    for (; el; el = parentOf(el)) {
       const color = this.style(el).backgroundColor;
       if (alphaOf(color) > 0) colors.unshift(color);
       if (alphaOf(color) === 1) break;
@@ -153,7 +162,7 @@ export class Drawn {
 
   private shade(el: Element, color: string, how: Use): Shade | undefined {
     const alpha = alphaOf(color),
-      over = alpha < 1 && how === "fill" ? this.behind(el.parentElement) : [];
+      over = alpha < 1 && how === "fill" ? this.behind(parentOf(el)) : [];
     const key = [how, color, ...over].join("|");
     if (this.shades.has(key)) return this.shades.get(key);
     let shade = shadeOf(this.colors, paint(solid(color)), how);

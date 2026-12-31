@@ -1,0 +1,21 @@
+[package]
+name = "themespace-gpui-web"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+gpui-kit = { version = "1", default-features = false, features = ["gpui-pre", "component", "assets"] }
+serde_json = "1"
+themespace-gpui = { path = "../../themespace-gpui", features = ["online"] }
+web-sys = { version = "0.3", features = ["Location", "Storage", "Window"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# Its own workspace, so building for the web changes nothing for the crates.
+[workspace]

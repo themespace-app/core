@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "cli": { "analytics": false },
+  "projects": {
+    "notebook": {
+      "projectType": "application",
+      "root": "",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist",
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.json",
+            "polyfills": ["zone.js"], "server": "src/main.server.ts",
+            "outputMode": "server",
+            "ssr": { "entry": "src/server.ts" },
+            "security": { "allowedHosts": ["localhost"] },
+            "styles": ["@themespace/angular/styles.css"]
+          },
+          "configurations": { "production": {}, "development": { "optimization": false, "sourceMap": true } },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": { "buildTarget": "notebook:build:development" }
+        }
+      }
+    }
+  }
+}

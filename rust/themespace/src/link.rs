@@ -22,7 +22,7 @@ impl Pasted {
         let text = text.trim();
         if text.starts_with('[') || text.starts_with('{') {
             let value: serde_json::Value = serde_json::from_str(text)
-                .map_err(|_| Error("That file isn't valid JSON.".to_owned()))?;
+                .map_err(|_| Error("That JSON is incomplete or has a mistake in it.".to_owned()))?;
             if value.is_array() || value.get("themes").is_some_and(|t| t.is_array()) {
                 return crate::catalog::entries(value).map(Self::Themes);
             }

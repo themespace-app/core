@@ -61,10 +61,15 @@ export type ThemeSpaceProviderProps = StoreOptions & { children?: ReactNode };
  */
 export function ThemeSpaceProvider({ children, ...options }: ThemeSpaceProviderProps) {
   const [store] = useState(() => createThemeStore(options));
+  useBeforePaint(() => store.start(), [store]);
+  return <StoreProvider store={store}>{children}</StoreProvider>;
+}
+
+/** The same around a store someone else made and started. */
+export function StoreProvider({ store, children }: { store: ThemeStore; children?: ReactNode }) {
   const [message, say] = useState<Message>(),
     [editing, setEditing] = useState<Editing>(),
     [trying, tryOut] = useState<Added>();
-  useBeforePaint(() => store.start(), [store]);
   const start = useCallback(
     (draft: Draft, popup: boolean) => {
       say(undefined);

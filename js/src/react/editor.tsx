@@ -101,19 +101,21 @@ export function Details({ editing: { draft, appearance } }: { editing: Editing }
       </label>
       <div className="tsp-line">
         Appearance
-        <div className="tsp-tabs" role="group" aria-label="Which colors to edit">
-          {/* A theme with one half has nothing to switch to. */}
-          {halves.map((half) => (
-            <button
-              key={half}
-              type="button"
-              aria-label={half === "light" ? "Light colors" : "Dark colors"}
-              aria-pressed={appearance === half}
-              onClick={() => change(() => ({ appearance: half }))}
-            >
-              {half === "light" ? "Light" : "Dark"}
-            </button>
-          ))}
+        <div className="tsp-tabs">
+          <div role="group" aria-label="Which colors to edit">
+            {/* A theme with one half has nothing to switch to. */}
+            {halves.map((half) => (
+              <button
+                key={half}
+                type="button"
+                aria-label={half === "light" ? "Light colors" : "Dark colors"}
+                aria-pressed={appearance === half}
+                onClick={() => change(() => ({ appearance: half }))}
+              >
+                {half === "light" ? "Light" : "Dark"}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <DropBox
@@ -121,7 +123,7 @@ export function Details({ editing: { draft, appearance } }: { editing: Editing }
         hint="It stays on this computer"
         accept={IMAGE_PALETTE_ACCEPT}
         disabled={busy}
-        onFile={(file) => void read(file)}
+        onFiles={([file]) => void read(file)}
         action={
           <>
             <Picture />

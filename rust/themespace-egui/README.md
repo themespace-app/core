@@ -31,11 +31,17 @@ impl App {
 ```
 
 The panel shows the catalogue's first six themes and the ones someone added or is
-using. "Add theme" opens the rest, and "Import" there takes a theme's code or link,
-a file or pasted JSON. The app wears one from JSON at once, and a code or link shows
-the theme first; either way nothing is saved until someone presses **Keep** or
-**Add**. "Create theme" starts from the theme in use or an image, and
+using. "Add theme" opens the rest, and "Import" there takes themes' codes or links,
+files or pasted JSON. The app wears one from JSON at once, a code or link shows the
+theme first, and several show as a list to tick. Nothing is saved until someone presses
+**Keep** or **Add**. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.
+
+The browser has the same tabs as every list of ThemeSpace themes: All, Favorites,
+Mine, In use and Collections, with a choice of light or dark at the end. Stars and
+the person's own themes are kept in `Settings`, so they work offline. A tab
+that can't work in an app isn't there: Collections needs a theme of one of them in
+your catalogue, or `online`.
 
 The editor sits in the bottom right corner, and `show_editor` keeps it there while
 people visit your other pages to see the theme. It does the same for the bar that
@@ -71,7 +77,7 @@ The first theme is the one people start with.
 ## Offline and online
 
 Out of the box nothing here uses the network; there's no code for it. The `online`
-feature adds Explore, codes and links from themespace.app, the themes of the person's
+feature adds the Community collection, which is what people publish, codes and links from themespace.app, the themes of the person's
 own account, links to share, and uploading:
 
 ```toml
@@ -84,11 +90,11 @@ where they choose to save or publish it. Set `online` to `false` to turn all of 
 off while the app runs.
 
 The `files` feature adds the file window and reading images, which stay on the
-computer. Without it, themes still come in by code and JSON. Files can also be
+computer. Without it, themes still come in as JSON, and online by code or link. Files can also be
 dropped on the window, except on Wayland, where winit doesn't support that yet.
 
 The account button beside "Add theme" exports every theme someone made or added to
-one file, in the same format as `themespace catalog`, and imports such a file again.
+one file, in the same format as `themespace catalog`, and opens the same page to import such a file again.
 That works offline too. Online, it's also where they sign in.
 
 The code of a private theme opens once its owner signs in to ThemeSpace in their
@@ -98,6 +104,9 @@ in their account, so set `app_name` to its real one. `login_file` is where the
 sign-in is kept; set it to `None` to never ask. The panel opens pages and copies codes and links through
 egui, so in eframe keep the `links` and `clipboard` features on (they are by
 default).
+
+In an egui app on the web, `online` waits for each answer on the page's only thread, so
+the page stops for that moment. The sign-in is kept in the page's storage.
 
 ## Sharing with other apps
 

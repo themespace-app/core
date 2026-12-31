@@ -42,16 +42,18 @@ fn an_app_shows_its_own_themes_and_lets_people_add_theirs() {
         h.get_by_label(name);
     }
     assert!(h.query_by_label("Comfy").is_none());
+    let star = h.query_by_label("Favorite Harbor");
+    assert!(star.is_none(), "nowhere lists favorites");
     assert!(h.state().1.uses("harbor", Dark));
 
     // There's nothing more to browse, so adding goes straight to importing.
     h.get_by_label("Add theme").click();
     h.run();
-    h.get_by_label("Import a theme");
+    h.get_by_label("Import themes");
     assert!(h.query_by_label("Back").is_none());
     h.get_by_label("Cancel").click();
     h.run();
-    assert!(h.query_by_label("Import a theme").is_none());
+    assert!(h.query_by_label("Import themes").is_none());
 
     h.get_by_label("Create theme").click();
     h.run();

@@ -5,6 +5,7 @@ import { circle } from "../core/preview";
 import { Tool } from "./cards";
 import type { Box } from "./drawn";
 import { Colors, Details, Sample, SaveLine, titleOf, useSaving, useWearing } from "./editor";
+import { focused, takeFocus } from "./focus";
 import { Close, Create, Down, Expand, Inspect, Open, Shrink } from "./icons";
 import { Picker, Uses } from "./inspector";
 import { useBeforePaint, useSession, type Editing } from "./provider";
@@ -39,7 +40,7 @@ export function FloatingEditor({ editing }: { editing: Editing }) {
   useBeforePaint(() => {
     const shown = layer.current!;
     shown.showPopover?.();
-    frame.current!.querySelector<HTMLElement>("h3")!.focus();
+    takeFocus(frame.current!.querySelector<HTMLElement>("h3")!);
     return () => shown.hidePopover?.();
   }, []);
 
@@ -155,8 +156,8 @@ export function FloatingEditor({ editing }: { editing: Editing }) {
       (el) => el.tabIndex >= 0 && !el.hidden,
     );
     const [out, back] = event.shiftKey ? [all[0], all.at(-1)!] : [all.at(-1)!, all[0]];
-    const inside = all.includes(document.activeElement as HTMLElement);
-    if (document.activeElement !== out && inside) return;
+    const inside = all.includes(focused()!);
+    if (focused() !== out && inside) return;
     event.preventDefault();
     back.focus();
   }

@@ -1,63 +1,35 @@
 //! Codes and links that ThemeSpace has to open, and signing in for private ones.
 use std::time::Duration;
 
-use themespace::online::{Asked, Opened, Stopped};
+use themespace::{
+    Bring,
+    online::{Asked, Stopped},
+};
 
 use super::*;
 
-/// What was pasted that only ThemeSpace can open.
-#[derive(Clone)]
-pub(super) enum Wanted {
-    Code(String),
-    /// The ID in a link to a published theme.
-    Published(String),
-}
-
 impl AppearancePanel {
-    pub(super) fn look_up(&mut self, wanted: Wanted, cx: &mut Context<Self>) {
-        let (server, login, asked) = (self.server.clone(), self.login.clone(), wanted.clone());
-        let answer = cx.background_executor().spawn(async move {
-            match asked {
-                Wanted::Code(code) => online::by_code(&server, &code, login.as_ref()),
-                Wanted::Published(id) => Ok(match online::by_id(&server, &id)? {
-                    Some(found) => Opened::Theme(Box::new(found)),
-                    None => Opened::Nothing,
-                }),
-            }
-        });
+    /// Opens what only ThemeSpace can. `entered` is to open again after signing in.
+    pub(super) fn look_up(&mut self, bring: Bring, entered: String, cx: &mut Context<Self>) {
+        let (server, login) = (self.server.clone(), self.login.clone());
+        let answer = cx
+            .background_executor()
+            .spawn(async move { bring.ask(&server, login.as_ref()) });
         self.message = None;
         self.lookup = Some(cx.spawn(async move |this, cx| {
-            let answer = answer.await;
+            let brought = answer.await;
             // The panel may be gone by now.
             let _ = this.update(cx, |this, cx| {
                 this.lookup = None;
-                // Someone who closed the window still gets the theme they asked for.
-                let message = match (answer, wanted) {
-                    (Ok(Opened::Theme(found)), _) => {
-                        let added = Added {
-                            theme: found.theme,
-                            code: Some(found.code),
-                            private: found.private,
-                        };
-                        return this.show_found(added, cx);
-                    }
-                    (Ok(_), Wanted::Published(_)) => {
-                        Message::Problem("That theme isn't public anymore.".into())
-                    }
-                    (Ok(nothing), Wanted::Code(code)) => {
-                        let text = nothing.problem(&code).unwrap_or_default().into();
-                        if nothing == Opened::SignInEnded {
-                            this.sign_out(cx);
-                        }
-                        match this.login {
-                            None if this.login_file.is_some() => Message::Locked(text, code),
-                            _ => Message::Problem(text),
-                        }
-                    }
-                    (Err(error), _) => Message::Problem(error.to_string().into()),
-                };
-                this.message = Some(message);
-                cx.notify();
+                if brought.ended {
+                    this.sign_out(cx);
+                }
+                let locked = brought.locked && this.login.is_none() && this.login_file.is_some();
+                // Someone who closed the window still gets the themes they asked for.
+                this.show(brought, false, cx);
+                if locked && let Some(Message::Problem(text)) = this.message.take() {
+                    this.message = Some(Message::Locked(text, entered));
+                }
             });
         }));
         cx.notify();
@@ -121,8 +93,8 @@ impl AppearancePanel {
     }
 
     /// Asks for a code to approve, opens the browser at it, and once it's approved
-    /// opens `code`, the private theme someone wanted.
-    pub(super) fn start_sign_in(&mut self, code: Option<String>, cx: &mut Context<Self>) {
+    /// opens `entered`, which held a private theme's code.
+    pub(super) fn start_sign_in(&mut self, entered: Option<String>, cx: &mut Context<Self>) {
         let Some(file) = self.login_file.clone() else {
             return;
         };
@@ -159,8 +131,8 @@ impl AppearancePanel {
                     Asked::Approved(login) => {
                         this.login = Some(login);
                         this.saved = Saved::default();
-                        if let Some(code) = code {
-                            this.look_up(Wanted::Code(code), cx);
+                        if let Some(entered) = entered {
+                            this.bring(entered, cx);
                         }
                     }
                     Asked::Stopped(_, error) => {
@@ -184,9 +156,9 @@ impl AppearancePanel {
 
     /// Offers to sign in for a private code, or shows the code to approve.
     pub(super) fn signing_in_box(&self, cx: &mut Context<Self>) -> Option<Div> {
-        if let Some(Message::Locked(_, code)) = &self.message {
+        if let Some(Message::Locked(_, entered)) = &self.message {
             let why = "If it's one of your private themes, sign in to add it.";
-            return Some(self.offer(why, Some(code.clone()), cx));
+            return Some(self.offer(why, Some(entered.clone()), cx));
         }
         let signing_in = self.signing_in.as_ref()?;
         let cancel = Button::new("themespace-cancel-sign-in")
@@ -280,8 +252,8 @@ impl AppearancePanel {
         cx.notify();
     }
 
-    /// `code` is what to open afterwards.
-    fn offer(&self, why: &'static str, code: Option<String>, cx: &mut Context<Self>) -> Div {
+    /// `entered` is what to open afterwards.
+    fn offer(&self, why: &'static str, entered: Option<String>, cx: &mut Context<Self>) -> Div {
         step_box(cx).child(
             h_flex()
                 .gap_3()
@@ -298,7 +270,7 @@ impl AppearancePanel {
                         .primary()
                         .small()
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.start_sign_in(code.clone(), cx);
+                            this.start_sign_in(entered.clone(), cx);
                         })),
                 ),
         )

@@ -9,7 +9,7 @@ fn main() {
 mod linux {
     use std::{
         cell::Cell,
-        io::{BufRead as _, BufReader, Write as _},
+        io::{BufRead as _, BufReader, Read as _, Write as _},
         net::TcpListener,
         path::PathBuf,
         rc::Rc,
@@ -255,6 +255,14 @@ mod linux {
                 while !head.ends_with("\r\n\r\n") {
                     reader.read_line(&mut head).unwrap();
                 }
+                // Closing with some of it unread would cut the answer off.
+                let length = head.lines().find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse().ok())?
+                });
+                let mut asked = vec![0; length.unwrap_or(0)];
+                reader.read_exact(&mut asked).unwrap();
                 let (status, body) = if head.contains("device/code") {
                     let body = format!(
                         r#"{{"device_code":"d","user_code":"WDJBMJHT","verification_uri_complete":"{here}/device","expires_in":600,"interval":5}}"#
@@ -337,8 +345,8 @@ mod linux {
             picture.save(&format!("{name}-all"));
             picture.choose("Import");
             picture.save(&format!("{name}-import"));
-            picture.fill("Theme code or link", "hello");
-            picture.choose("Import theme");
+            picture.fill("Theme codes or links", "hello");
+            picture.choose("Import");
             picture.save(&format!("{name}-import-wrong"));
             // Opening it again empties the field.
             picture.choose("Close");
@@ -348,8 +356,8 @@ mod linux {
                 let code = themespace_gpui::settings(cx).code("nord");
                 code.unwrap().to_owned()
             });
-            picture.fill("Theme code or link", &code);
-            picture.choose("Import theme");
+            picture.fill("Theme codes or links", &code);
+            picture.choose("Import");
             picture.save(&format!("{name}-found"));
             picture.choose("Try it");
             picture.save(&format!("{name}-trying"));
@@ -357,21 +365,33 @@ mod linux {
             picture.choose("Add theme");
             picture.choose("Mine");
             picture.save(&format!("{name}-mine"));
+            picture.choose("All");
+            picture.choose("Favorite Dracula");
+            picture.save(&format!("{name}-starred"));
+            picture.choose("Favorites");
+            picture.save(&format!("{name}-favorites"));
+            picture.choose("Collections");
+            picture.save(&format!("{name}-collections"));
+            picture.choose("Gruvbox");
+            picture.choose("Light or dark: All");
+            picture.save(&format!("{name}-side"));
+            picture.choose("Light or dark: All");
             // Nothing listens there.
             picture.panel.update(&mut picture.cx, |panel, _| {
                 panel.server = "http://127.0.0.1:1".to_owned();
             });
-            picture.choose("Explore");
-            picture.save(&format!("{name}-explore-failed"));
+            picture.choose("Collections");
+            picture.choose("Community");
+            picture.save(&format!("{name}-community-failed"));
             let address = server();
             picture
                 .panel
                 .update(&mut picture.cx, |panel, _| panel.server = address);
             // Drawn before the answer is read.
             picture.click("Try again");
-            picture.save(&format!("{name}-explore-loading"));
+            picture.save(&format!("{name}-community-loading"));
             picture.settle();
-            picture.save(&format!("{name}-explore"));
+            picture.save(&format!("{name}-community"));
             let address = refusing_server();
             let file = folder.join(format!("login-{}.json", std::process::id()));
             let saved = format!(r#"{{"server":"{address}","token":"old","name":"Ada"}}"#);
@@ -383,8 +403,8 @@ mod linux {
             picture.choose("Close");
             picture.choose("Add theme");
             picture.choose("Import");
-            picture.fill("Theme code or link", "kqmx-htzr");
-            picture.choose("Import theme");
+            picture.fill("Theme codes or links", "kqmx-htzr");
+            picture.choose("Import");
             picture.save(&format!("{name}-private"));
             picture.choose("Sign in");
             picture.save(&format!("{name}-signing-in"));
@@ -392,6 +412,11 @@ mod linux {
             picture.choose("Close");
             picture.choose("Account");
             picture.save(&format!("{name}-account-offer"));
+            // Dressed as in the first picture, to show one beside the other.
+            picture.choose("Account");
+            picture.choose("Use Tideline for light");
+            picture.choose("Use Afterglow for dark");
+            picture.choose("Account");
             picture.choose("Sign in to ThemeSpace");
             picture.save(&format!("{name}-signing-in-panel"));
             picture.choose("Cancel");

@@ -11,7 +11,12 @@ offline, and takes any theme made on [ThemeSpace](https://themespace.app).
 
 | For | Use |
 | --- | --- |
-| React | [`@themespace/react`](js/) |
+| React, Next.js, Remix, Astro, Gatsby… | [`@themespace/react`](js/) |
+| Vue, Nuxt | [`@themespace/vue`](frameworks/vue/) |
+| Svelte, SvelteKit | [`@themespace/svelte`](frameworks/svelte/) |
+| Angular | [`@themespace/angular`](frameworks/angular/) |
+| Solid, SolidStart | [`@themespace/solid`](frameworks/solid/) |
+| Any other web page | [`@themespace/web`](frameworks/web/) |
 | egui | [`themespace-egui`](rust/themespace-egui/) |
 | GPUI | [`themespace-gpui`](rust/themespace-gpui/) |
 | Any Rust app, with your own UI | [`themespace`](rust/themespace/) |
@@ -24,7 +29,7 @@ Nothing is on npm or crates.io yet. Cargo can use this repository directly:
 themespace-egui = { git = "https://github.com/themespace-app/core", rev = "<commit>" }
 ```
 
-For React, [build it here](js/) first.
+For the web packages, build them here first. [What they've been tried in](docs/frameworks.md).
 
 ## What's here
 
@@ -33,7 +38,8 @@ For React, [build it here](js/) first.
 | [lib](lib/) | The theme format, its colors, and the files it makes for each app |
 | [data](data/) | The themes, and the codes that must keep working |
 | [typefaces](typefaces/) | The fonts a theme can name, with their licenses |
-| [js](js/) | The React panel |
+| [js](js/) | The React panel, which every web package draws |
+| [frameworks](frameworks/) | The panel for other frameworks, and the apps it's tried in |
 | [rust](rust/) | The Rust libraries |
 
 `lib/theme.ts` owns the [theme format](docs/theme-format.md). The Rust libraries follow it: `npm run rust:fixtures`
@@ -41,11 +47,12 @@ writes the themes they ship and the answers their tests must match.
 
 ## Working on it
 
-You need Node 22.13 or newer, and Rust.
+You need Node 22.13 or newer (24.15 for the panel in other frameworks), and Rust.
 
 ```sh
 npm ci && npm run check
 cd js && npm ci && npm run check
+bash frameworks/build.sh check && node frameworks/check.mjs next-16-app
 cd rust && cargo test --workspace --all-features
 cd rust/themespace-gpui && cargo test --features online,inspect
 ```

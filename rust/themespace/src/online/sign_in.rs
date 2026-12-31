@@ -1,12 +1,13 @@
 use std::{
-    env, fmt, fs,
+    env, fmt,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use serde_json::{Value, json};
+use web_time::Instant;
 
-use super::{address, agent, read, unreadable};
+use super::{Answer, Question, address, http::ask, read, unreadable};
 use crate::{Error, app_name, private_file, show_code};
 
 /// What the website knows a panel as, the `themespace` command and its hub.
@@ -35,6 +36,10 @@ impl Login {
     /// Where this app's sign-in is kept, named after its program. Every app has its
     /// own.
     pub fn file() -> Option<PathBuf> {
+        // A web page keeps it in its own storage, under this name.
+        if cfg!(target_family = "wasm") {
+            return Some(PathBuf::from("themespace").join(app_name()));
+        }
         let folder = match env::var_os("XDG_CONFIG_HOME") {
             Some(folder) if !folder.is_empty() => PathBuf::from(folder),
             _ => env::home_dir()?.join(".config"),
@@ -50,7 +55,7 @@ impl Login {
 
     /// The sign-in kept in a file, whichever server it's for.
     pub fn open(file: &Path) -> Option<Self> {
-        let saved: Value = serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
+        let saved: Value = serde_json::from_str(&private_file::read(file)?).ok()?;
         let token = saved["token"].as_str()?;
         // Anything else couldn't be sent in a header.
         let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
@@ -84,7 +89,7 @@ impl Login {
     /// can be reached. Whether it was ended there too.
     pub fn sign_out(&self, file: &Path) -> bool {
         if Self::open(file).as_ref() == Some(self) {
-            let _ = fs::remove_file(file);
+            private_file::remove(file);
         }
         self.end().is_ok()
     }
@@ -124,21 +129,38 @@ impl Login {
 
     /// What's saved to the account, or nothing if this sign-in has ended.
     pub(super) fn library(&self) -> Result<Option<Value>, Error> {
-        let request = agent().get(address(&self.server, "/api/library"));
-        match request.header("Authorization", self.header()).call() {
-            Err(ureq::Error::StatusCode(401)) => Ok(None),
+        match self.ask("GET", "/api/library", None) {
+            Some(Answer { status: 401, .. }) => Ok(None),
             answer => read(answer).map(Some),
         }
     }
 
     fn end(&self) -> Result<Value, Error> {
-        read(
-            agent()
-                .delete(address(&self.server, "/api/session"))
-                .header("Authorization", self.header())
-                .call(),
-        )
+        read(self.ask("DELETE", "/api/session", None))
     }
+
+    pub(super) fn ask(
+        &self,
+        method: &'static str,
+        path: &str,
+        body: Option<Value>,
+    ) -> Option<Answer> {
+        ask(Question {
+            method,
+            address: &address(&self.server, path),
+            login: Some(self.header()),
+            body,
+        })
+    }
+}
+
+fn post(server: &str, path: &str, body: Value) -> Option<Answer> {
+    ask(Question {
+        method: "POST",
+        address: &address(server, path),
+        login: None,
+        body: Some(body),
+    })
 }
 
 /// A sign-in waiting for someone to approve it on the website.
@@ -203,11 +225,7 @@ impl SignIn {
         if let Some(app) = app {
             asked["scope"] = json!(app);
         }
-        let answer = read(
-            agent()
-                .post(address(&server, "/api/auth/device/code"))
-                .send_json(asked),
-        )?;
+        let answer = read(post(&server, "/api/auth/device/code", asked))?;
         let text = |key: &str| answer[key].as_str().map(str::to_owned);
         let seconds = |key: &str| Duration::try_from_secs_f64(answer[key].as_f64()?).ok();
         let made = || {
@@ -266,20 +284,15 @@ impl SignIn {
         if Instant::now() >= self.ends {
             return ran_out();
         }
-        let answer = agent()
-            .post(address(&self.server, "/api/auth/device/token"))
-            .config()
-            .http_status_as_error(false)
-            .build()
-            .send_json(json!({
-                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-                "device_code": self.device_code,
-                "client_id": self.client,
-            }));
+        let asked = json!({
+            "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+            "device_code": self.device_code,
+            "client_id": self.client,
+        });
+        let answer = post(&self.server, "/api/auth/device/token", asked);
         // A dropped connection isn't an answer; keep asking until the code ends.
         let answer: Value = answer
-            .ok()
-            .and_then(|mut answer| answer.body_mut().read_to_string().ok())
+            .and_then(|answer| answer.text)
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         if let Some(token) = answer["access_token"].as_str() {

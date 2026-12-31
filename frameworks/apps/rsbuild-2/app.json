@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx tsc && npx rsbuild build", "dev": "npx rsbuild dev --port $PORT", "start": "npx rsbuild preview --port $PORT" }

@@ -201,37 +201,45 @@ fn a_code_or_json_adds_a_theme_and_a_wrong_one_is_explained() {
     click(&mut h, "Add theme");
     click(&mut h, "Import");
     let add = |h: &mut Harness<'_, App>, text: &str| {
-        let label = if text.starts_with('{') {
+        let label = if text.starts_with('{') || !cfg!(feature = "online") {
             "Theme JSON"
         } else {
-            "Theme code or link"
+            type_in(h, "Theme JSON", "");
+            "Theme codes or links"
         };
-        type_in(h, "Theme code or link", "");
+        if cfg!(feature = "online") {
+            type_in(h, "Theme codes or links", "");
+        }
         type_in(h, label, text);
-        click(h, "Import theme");
+        click(h, "Import");
     };
     add(&mut h, "hello");
-    h.get_by_label(
-        "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR.",
-    );
+    h.get_by_label(if cfg!(not(feature = "online")) {
+        "That isn't a theme's JSON."
+    } else {
+        "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without vowels, like SHJLK or KQMX-HTZR."
+    });
     click(&mut h, "Back");
     click(&mut h, "Import");
-    assert!(h.query_by_label_contains("isn't a theme code").is_none());
+    assert!(h.query_by_label_contains("That isn't a theme").is_none());
     add(&mut h, "{}");
     h.get_by_label("Unsupported theme version. Choose a ThemeSpace version 1 JSON file.");
     assert_eq!(h.state().settings.added(), []);
     assert_eq!(h.state().saves, 0, "{:?}", h.state().settings.changes);
-    let code = h.state().settings.code("dracula").unwrap().to_owned();
-    add(&mut h, &code.to_lowercase());
-    // A code doesn't say what it is, so it shows before the app wears it.
-    assert!(h.query_by_label_contains("By ").is_some() && h.state().saves == 0);
-    click(&mut h, "Choose another");
-    add(&mut h, &code);
-    click(&mut h, "Add");
-    h.get_by_label("Now using Dracula.");
-    assert!(h.state().settings.uses("dracula", Dark));
-    click(&mut h, "Add theme");
-    click(&mut h, "Import");
+    #[cfg(feature = "online")]
+    {
+        let code = h.state().settings.code("dracula").unwrap().to_owned();
+        add(&mut h, &code.to_lowercase());
+        // A code doesn't say what it is, so it shows before the app wears it.
+        assert!(h.query_by_label_contains("By ").is_some() && h.state().saves == 0);
+        click(&mut h, "Choose another");
+        add(&mut h, &code);
+        click(&mut h, "Add");
+        h.get_by_label("Now using Dracula.");
+        assert!(h.state().settings.uses("dracula", Dark));
+        click(&mut h, "Add theme");
+        click(&mut h, "Import");
+    }
     let mut mine = shipped("nord").clone();
     mine.id = "mine".to_owned();
     mine.name = "My own".to_owned();
@@ -311,10 +319,13 @@ fn every_theme_made_here_goes_out_and_comes_back_in_one_file() {
 
     h.state_mut().settings = Settings::default();
     h.run();
-    click(&mut h, "Add theme");
-    click(&mut h, "Import");
+    // The same page as from "Add theme".
+    click(&mut h, "Export or import themes");
+    click(&mut h, "Import themes");
     type_in(&mut h, "Theme JSON", &file);
-    click(&mut h, "Import theme");
+    click(&mut h, "Import");
+    assert_eq!(h.state().settings.added(), [], "nothing is kept yet");
+    click(&mut h, "Add 2 themes");
     h.get_by_label("Added 2 themes.");
     assert_eq!(h.state().settings.added(), made);
     assert_eq!(
@@ -453,6 +464,56 @@ fn an_app_shares_its_themes_once_someone_turns_it_on() {
     assert!(h.state().settings.find("theirs").is_some());
     other.sync();
     assert!(other.hub.places().is_empty());
+}
+
+#[test]
+fn a_star_keeps_a_theme_in_favorites() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Add theme");
+    click(&mut h, "Favorites");
+    h.get_by_label("No favorites yet");
+    click(&mut h, "All");
+    click(&mut h, "Favorite Comfy");
+    let saves = h.state().saves;
+    click(&mut h, "Favorite Dracula");
+    assert_eq!(h.state().saves, saves + 1, "it asks to save");
+    assert!(
+        h.state().settings.uses("comfy", Dark),
+        "a star isn't using it"
+    );
+    click(&mut h, "Favorites");
+    // The window is over the page, which has Comfy too.
+    let shown = |h: &Harness<'_, App>, label: &str| h.query_all_by_label(label).count();
+    assert_eq!([shown(&h, "Comfy"), shown(&h, "Dracula")], [2, 1]);
+    assert_eq!(shown(&h, "Nord"), 0);
+    // It stays until the tab is opened again, so a slip is easy to put right.
+    click(&mut h, "Favorite Dracula");
+    assert!(!h.state().settings.is_favorite("dracula"));
+    assert_eq!(shown(&h, "Dracula"), 1);
+    click(&mut h, "In use");
+    assert_eq!([shown(&h, "Comfy"), shown(&h, "Dracula")], [2, 0]);
+    click(&mut h, "Favorites");
+    assert_eq!([shown(&h, "Comfy"), shown(&h, "Dracula")], [2, 0]);
+}
+
+#[test]
+fn collections_and_light_or_dark_narrow_the_list() {
+    let mut h = harness(Mode::Dark, 1200.0);
+    h.run();
+    click(&mut h, "Add theme");
+    click(&mut h, "Collections");
+    click(&mut h, "Gruvbox");
+    assert!(says(&h, "Gruvbox, hard") && !says(&h, "Dracula"));
+    assert!(says(&h, "Gruvbox dark, pale"));
+    click(&mut h, "Light or dark: All");
+    click(&mut h, "Light");
+    assert!(says(&h, "Gruvbox, hard") && !says(&h, "Gruvbox dark, pale"));
+    click(&mut h, "All collections");
+    assert!(says(&h, "Gruvbox") && !says(&h, "Black Metal"));
+    // A search is for themes.
+    type_in(&mut h, "Search themes", "nord");
+    assert!(says(&h, "Nord") && !says(&h, "Classics"));
 }
 
 #[test]
@@ -607,7 +668,7 @@ fn try_json(h: &mut Harness<'_, App>, theme: &Theme) {
     press(h, "Add theme");
     press(h, "Import");
     type_in(h, "Theme JSON", &theme.to_json());
-    click(h, "Import theme");
+    click(h, "Import");
 }
 
 fn named(id: &str, name: &str) -> Theme {
@@ -625,7 +686,7 @@ fn pasted_json_is_worn_and_saved_only_when_kept() {
     let before = h.state().settings.clone();
     let ember = named("zenburn", "Ember");
     try_json(&mut h, &ember);
-    assert!(says(&h, "Trying Ember") && !says(&h, "Import a theme"));
+    assert!(says(&h, "Trying Ember") && !says(&h, "Import themes"));
     assert_eq!(fill(&h), background(&ember, Dark));
     assert!(h.state().settings == before && h.state().saves == 0);
     // It stays on other pages, and the keyboard is on it.
@@ -948,21 +1009,54 @@ mod files {
     use std::{path::Path, sync::Arc};
 
     #[derive(Debug)]
-    struct Dropped(Vec<u8>);
+    struct Dropped(&'static str, Vec<u8>);
     impl egui::DroppedFile for Dropped {
         fn path(&self) -> &Path {
-            Path::new("dropped")
+            Path::new(self.0)
         }
         fn bytes(&self) -> Result<Vec<u8>, String> {
-            Ok(self.0.clone())
+            Ok(self.1.clone())
         }
     }
 
-    fn drop_file(h: &mut Harness<'_, App>, bytes: Vec<u8>) {
-        h.input_mut().dropped_files = vec![Arc::new(Dropped(bytes))];
+    fn drop_files(h: &mut Harness<'_, App>, files: Vec<Dropped>) {
+        h.input_mut().dropped_files = files.into_iter().map(|f| Arc::new(f) as _).collect();
         h.step();
         h.input_mut().dropped_files.clear();
         h.run();
+    }
+
+    fn drop_file(h: &mut Harness<'_, App>, bytes: Vec<u8>) {
+        drop_files(h, vec![Dropped("dropped", bytes)]);
+    }
+
+    #[test]
+    fn many_files_show_first_to_choose_from() {
+        let mut h = harness(Mode::Dark, 1200.0);
+        h.run();
+        click(&mut h, "Export or import themes");
+        click(&mut h, "Import themes");
+        let file = |file, name| Dropped(file, named("nord", name).to_json().into_bytes());
+        drop_files(
+            &mut h,
+            vec![
+                file("a.json", "Alder"),
+                file("b.json", "Birch"),
+                Dropped("/tmp/broken.json", b"{".to_vec()),
+            ],
+        );
+        h.get_by_label("broken.json: That JSON is incomplete or has a mistake in it.");
+        click(&mut h, "All 2 themes");
+        let none = h.get_by_label("Add 0 themes");
+        assert!(none.accesskit_node().is_disabled());
+        click(&mut h, "All 2 themes");
+        click(&mut h, "Birch");
+        click(&mut h, "Add 1 theme");
+        h.get_by_label("Added 1 theme.");
+        let settings = &h.state().settings;
+        assert_eq!(settings.added().len(), 1);
+        assert_eq!(settings.added()[0].theme.name, "Alder");
+        assert_eq!(settings.theme(Dark).id, "comfy");
     }
 
     #[test]
@@ -1024,7 +1118,7 @@ mod online {
     };
 
     use super::*;
-    use themespace_egui::themespace::{Pasted, upload_link};
+    use themespace_egui::themespace::Pasted;
 
     /// A stand-in for themespace.app that knows one published theme, and a private
     /// one. Someone approves a sign-in the second time it's asked about.
@@ -1162,9 +1256,12 @@ mod online {
         assert!(says(&h, "Dracula"));
         click(&mut h, "Mine");
         assert!(asked.lock().unwrap().is_empty(), "nor on opening it");
-        press(&mut h, "Explore");
+        click(&mut h, "Collections");
+        assert!(asked.lock().unwrap().is_empty(), "nor on seeing it");
+        press(&mut h, "Community");
         wait_for(&mut h, "Shared one");
         assert!(!says(&h, "Dracula"));
+        assert!(!says(&h, "Favorite Shared one"), "it isn't here yet");
         press(&mut h, "Use Shared one for dark");
         let settings = &h.state().settings;
         assert!(settings.uses("shared", Dark) && !settings.uses("shared", Light));
@@ -1186,24 +1283,40 @@ mod online {
         press(&mut h, "Add theme");
         press(&mut h, "Import");
         let mut add = |code: &str, then: &str| {
-            h.get_by_label("Theme code or link").focus();
+            h.get_by_label("Theme codes or links").focus();
             h.run_steps(2);
             h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
             h.event(egui::Event::Paste(code.to_owned()));
             // The error above it goes, so the window moves.
             h.run_steps(4);
-            press(&mut h, "Import theme");
+            press(&mut h, "Import");
             wait_for(&mut h, then);
         };
         add("BBBB-BBBD", "No shared theme has the code BBBB-BBBD.");
+        // A list that's pasted has a line for each.
+        let nord = Settings::default().code("nord").unwrap().to_owned();
+        add(&format!("bbbb-bbbc\n{nord}\n"), "All 2 themes");
+        press(&mut h, "Choose another");
+        h.run_steps(2);
+        let mut add = |code: &str, then: &str| {
+            type_in(&mut h, "Theme codes or links", code);
+            press(&mut h, "Import");
+            wait_for(&mut h, then);
+        };
         add("bbbb-bbbc", "By Ada");
+        h.run_steps(2);
+        assert!(h.get_by_label("Try it").is_focused());
         press(&mut h, "Add");
         h.run();
         h.get_by_label("Now using Shared one.");
         assert!(h.state().settings.uses("shared", Light));
         assert_eq!(
             *asked.lock().unwrap(),
-            ["/api/codes/BBBBBBBD", "/api/codes/BBBBBBBC"]
+            [
+                "/api/codes/BBBBBBBD",
+                "/api/codes/BBBBBBBC",
+                "/api/codes/BBBBBBBC"
+            ]
         );
     }
 
@@ -1248,8 +1361,8 @@ mod online {
         ] {
             click(&mut h, "Add theme");
             click(&mut h, "Import");
-            type_in(&mut h, "Theme code or link", link);
-            press(&mut h, "Import theme");
+            type_in(&mut h, "Theme codes or links", link);
+            press(&mut h, "Import");
             wait_for(&mut h, "Try it");
             click(&mut h, "Try it");
             h.get_by_label(&format!("Trying {name}"));
@@ -1344,8 +1457,8 @@ mod online {
         h.run();
         press(&mut h, "Add theme");
         press(&mut h, "Import");
-        type_in(&mut h, "Theme code or link", "kqmx-htzr");
-        press(&mut h, "Import theme");
+        type_in(&mut h, "Theme codes or links", "kqmx-htzr");
+        press(&mut h, "Import");
         wait_for(
             &mut h,
             "If it's one of your private themes, sign in to add it.",
@@ -1446,8 +1559,8 @@ mod online {
         press(&mut h, "Add theme");
         assert!(says(&h, "Signed in to ThemeSpace"));
         press(&mut h, "Import");
-        type_in(&mut h, "Theme code or link", "kqmx-htzr");
-        press(&mut h, "Import theme");
+        type_in(&mut h, "Theme codes or links", "kqmx-htzr");
+        press(&mut h, "Import");
         wait_for(&mut h, "Your ThemeSpace sign-in ended.");
         h.state_mut().panel.server = "http://127.0.0.1:1".to_owned();
         press(&mut h, "Sign in");
@@ -1458,14 +1571,14 @@ mod online {
         // It takes the connection and never answers.
         let silent = TcpListener::bind("127.0.0.1:0").unwrap();
         h.state_mut().panel.server = server().0;
-        type_in(&mut h, "Theme code or link", "kqmx-htzs");
-        press(&mut h, "Import theme");
+        type_in(&mut h, "Theme codes or links", "kqmx-htzs");
+        press(&mut h, "Import");
         wait_for(&mut h, "Sign in");
         h.state_mut().panel.server = format!("http://{}", silent.local_addr().unwrap());
         press(&mut h, "Sign in");
         press(&mut h, "Cancel");
         assert!(!says(&h, "Getting a code from ThemeSpace…"));
-        assert!(h.state().saves == 0 && says(&h, "Import a theme"));
+        assert!(h.state().saves == 0 && says(&h, "Import themes"));
         assert_eq!(
             asked.lock().unwrap()[..2],
             ["/api/codes/KQMXHTZR", "/api/session"]
@@ -1495,26 +1608,23 @@ mod online {
         h.state_mut().panel.online = false;
         h.run();
         press(&mut h, "Add theme");
-        for online in ["Explore", "Mine", "Sign in"] {
-            assert!(!says(&h, online), "{online}");
-        }
-        click(&mut h, "Added");
-        h.get_by_label("Nothing added yet");
+        assert!(!says(&h, "Sign in"));
+        click(&mut h, "Collections");
+        assert!(says(&h, "Classics") && !says(&h, "Community"));
+        click(&mut h, "Mine");
+        h.get_by_label("No themes of your own yet");
         press(&mut h, "Import");
-        type_in(&mut h, "Theme code or link", "kqmx-htzr");
-        press(&mut h, "Import theme");
-        assert!(says(&h, "This app has no theme with the code KQMX-HTZR."));
-        let link = "https://themespace.app/themes/0b5f7c1e-5d0c-4c0e-9f43-8f9f5a3c2d10";
-        type_in(&mut h, "Theme code or link", link);
-        press(&mut h, "Import theme");
-        assert!(h.query_by_label_contains("This app is offline").is_some());
-        // This link carries the theme, so it needs nobody.
+        assert!(!says(&h, "Theme codes or links"), "a code needs ThemeSpace");
+        for wrong in ["kqmx-htzr", "https://themespace.app/themes/SHJLK"] {
+            type_in(&mut h, "Theme JSON", wrong);
+            press(&mut h, "Import");
+            assert!(says(&h, "That isn't a theme's JSON."));
+        }
         let mut mine = shipped("nord").clone();
         mine.name = "Carried".to_owned();
-        let link = upload_link("https://themespace.app", &mine);
-        type_in(&mut h, "Theme code or link", &link);
-        click(&mut h, "Import theme");
-        click(&mut h, "Add");
+        type_in(&mut h, "Theme JSON", &mine.to_json());
+        click(&mut h, "Import");
+        click(&mut h, "Keep");
         h.get_by_label("Now using Carried.");
         click(&mut h, "Copy Carried as JSON");
         h.get_by_label("Copied Carried as JSON.");
@@ -1594,15 +1704,43 @@ fn pictures() {
         save(&mut h, &format!("{name}-all"));
         click(&mut h, "Mine");
         save(&mut h, &format!("{name}-mine"));
+        click(&mut h, "All");
+        click(&mut h, "Favorite Comfy");
+        click(&mut h, "Favorite Dracula");
+        save(&mut h, &format!("{name}-starred"));
+        click(&mut h, "Favorites");
+        save(&mut h, &format!("{name}-favorites"));
+        click(&mut h, "In use");
+        save(&mut h, &format!("{name}-in-use"));
+        click(&mut h, "Collections");
+        save(&mut h, &format!("{name}-collections"));
+        click(&mut h, "Gruvbox");
+        save(&mut h, &format!("{name}-collection"));
+        click(&mut h, "Light or dark: All");
+        save(&mut h, &format!("{name}-side"));
+        click(&mut h, "Dark");
+        click(&mut h, "Light or dark: Dark");
+        click(&mut h, "All");
         click(&mut h, "Import");
         save(&mut h, &format!("{name}-import"));
-        type_in(&mut h, "Theme code or link", "hello");
-        click(&mut h, "Import theme");
+        type_in(&mut h, "Theme codes or links", "hello");
+        click(&mut h, "Import");
         save(&mut h, &format!("{name}-wrong"));
         let code = h.state().settings.code("nord").unwrap().to_owned();
-        type_in(&mut h, "Theme code or link", &code);
-        click(&mut h, "Import theme");
+        type_in(&mut h, "Theme codes or links", &code);
+        click(&mut h, "Import");
         save(&mut h, &format!("{name}-found"));
+        click(&mut h, "Choose another");
+        let list = ["Alder", "Birch", "Cedar"].map(|name| named("nord", name).to_json());
+        type_in(&mut h, "Theme codes or links", "");
+        type_in(&mut h, "Theme JSON", &format!("[{}]", list.join(",")));
+        click(&mut h, "Import");
+        click(&mut h, "Birch");
+        save(&mut h, &format!("{name}-several"));
+        click(&mut h, "Choose another");
+        type_in(&mut h, "Theme JSON", "");
+        type_in(&mut h, "Theme codes or links", &code);
+        click(&mut h, "Import");
         click(&mut h, "Try it");
         save(&mut h, &format!("{name}-trying"));
         click(&mut h, "Go back");
@@ -1651,6 +1789,8 @@ fn pictures() {
     click(&mut h, "Go back");
     click(&mut h, "Add theme");
     save(&mut h, "narrow-all");
+    click(&mut h, "Collections");
+    save(&mut h, "narrow-collections");
     click(&mut h, "Close");
     click(&mut h, "Create theme");
     save(&mut h, "narrow-corner");
@@ -1669,15 +1809,17 @@ fn pictures() {
         h.state_mut().panel.server = format!("http://{address}");
         h.run();
         press(&mut h, "Add theme");
-        press(&mut h, "Explore");
-        save(&mut h, "explore-loading");
+        press(&mut h, "Collections");
+        save(&mut h, "collections-online");
+        press(&mut h, "Community");
+        save(&mut h, "community-loading");
         drop(silent);
         online::wait_for(&mut h, "Try again");
-        save(&mut h, "explore-failed");
+        save(&mut h, "community-failed");
         h.state_mut().panel.server = online::server().0;
         press(&mut h, "Try again");
         online::wait_for(&mut h, "Shared one");
-        save(&mut h, "explore");
+        save(&mut h, "community");
         let mut h = start(Mode::Dark);
         h.state_mut().panel.server = online::server().0;
         let file = dir.join(format!("login-mine-{}.json", std::process::id()));
@@ -1712,8 +1854,8 @@ fn pictures() {
             h.state_mut().panel.login_file = Some(file.clone());
             press(&mut h, "Add theme");
             press(&mut h, "Import");
-            type_in(&mut h, "Theme code or link", "kqmx-htzr");
-            press(&mut h, "Import theme");
+            type_in(&mut h, "Theme codes or links", "kqmx-htzr");
+            press(&mut h, "Import");
             online::wait_for(&mut h, "Sign in");
             save(&mut h, &format!("{name}-private"));
             h.state_mut().panel.server = online::waiting_server();
@@ -1721,10 +1863,18 @@ fn pictures() {
             online::wait_for(&mut h, "WDJB-MJHT");
             save(&mut h, &format!("{name}-signing-in"));
             press(&mut h, "Cancel");
+            press(&mut h, "Close");
+            h.state_mut().panel.server = online::waiting_server();
+            press(&mut h, "Account");
+            press(&mut h, "Sign in to ThemeSpace");
+            online::wait_for(&mut h, "WDJB-MJHT");
+            h.remove_cursor();
+            h.run_steps(2);
+            save(&mut h, &format!("{name}-signing-in-panel"));
+            press(&mut h, "Cancel");
             h.state_mut().panel.server = address.clone();
             let saved = format!(r#"{{"server":"{address}","token":"old","name":"Ada"}}"#);
             std::fs::write(&file, saved).unwrap();
-            press(&mut h, "Close");
             press(&mut h, "Add theme");
             save(&mut h, &format!("{name}-signed-in"));
             std::fs::remove_file(&file).unwrap();

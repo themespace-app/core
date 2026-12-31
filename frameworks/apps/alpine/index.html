@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notebook</title>
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body x-data="{ page: 'Settings' }" style="background: var(--background); color: var(--foreground)">
+    <button @click="page = 'Settings'">Settings</button>
+    <button @click="page = 'Notes'">Notes</button>
+    <output data-appearance x-text="$store.theme.appearance"></output>
+    <template x-if="page === 'Settings'"><themespace-panel></themespace-panel></template>
+    <template x-if="page === 'Notes'"><p>Trains leave at 9:12.</p></template>
+  </body>
+</html>

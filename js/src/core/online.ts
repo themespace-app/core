@@ -102,10 +102,17 @@ export async function lookUp(
   return theme;
 }
 
+/** Nobody can open the published theme a link names. */
+export class Gone extends Error {
+  constructor() {
+    super("That theme isn't public anymore.");
+  }
+}
+
 /** The published theme a link names by its ID. */
 export async function lookUpPublished(id: string, server = defaultServer): Promise<Found> {
   const answer = await get(server, `/api/themes/${id}`);
-  if (!answer) throw new Error("That theme isn't public anymore.");
+  if (!answer) throw new Gone();
   const theme = found(answer);
   if (!theme) throw unreadable();
   return theme;
@@ -137,60 +144,13 @@ export async function explore(
   return themes.map(found).filter((f) => f !== null);
 }
 
-/** Whether ThemeSpace can hand this page a private theme. It can't in other shells. */
-export const canOpenPrivate = () =>
-  typeof location !== "undefined" && /^https?:$/.test(location.protocol);
-
-/**
- * Asks the person to hand over one of their private themes, in a ThemeSpace
- * window. Null when they closed it. Call it straight from a click, or the browser
- * blocks the window.
- */
-export function openPrivate(
-  code: string,
-  server = defaultServer,
-  signal?: AbortSignal,
-): Promise<Found | null> {
-  const there = new URL(server);
-  const page = new URL(`${base(server)}/open/${code}`);
-  page.searchParams.set("to", location.origin);
-  const opened = window.open(page, "_blank", "popup,width=520,height=680");
-  if (!opened)
-    return Promise.reject(
-      new Error("The ThemeSpace window was blocked. Allow pop-ups for this page and try again."),
-    );
-  return new Promise((resolve, reject) => {
-    let closed = 0;
-    const watch = setInterval(() => {
-      // The theme may arrive just after the window closes.
-      if (opened.closed && ++closed > 2) done(() => resolve(null));
-    }, 300);
-    const listen = (event: MessageEvent) => {
-      if (event.source !== opened || event.origin !== there.origin) return;
-      if (event.data?.type !== "themespace:theme") return;
-      const theme = found(event.data);
-      if (theme?.code === code) done(() => resolve({ ...theme, private: true }));
-      else done(() => reject(unreadable()));
-    };
-    const stop = () => {
-      opened.close();
-      done(() => resolve(null));
-    };
-    function done(settle: () => void) {
-      clearInterval(watch);
-      window.removeEventListener("message", listen);
-      signal?.removeEventListener("abort", stop);
-      settle();
-    }
-    window.addEventListener("message", listen);
-    signal?.addEventListener("abort", stop);
-  });
-}
-
 async function account(login: Login): Promise<{ displayName?: unknown } | null> {
   const answer = await get(login.server, "/api/session", undefined, login);
   return (answer as { user?: object } | null)?.user ?? null;
 }
+
+const website = () =>
+  typeof location !== "undefined" && /^https?:$/.test(location.protocol) ? location.host : undefined;
 
 /** What to show someone who's signing in. */
 export type Code = {
@@ -202,9 +162,9 @@ export type Code = {
 };
 
 /**
- * Signs in with a code the person approves in their browser, for an app that isn't a
- * website. `show` gets the code; the sign-in comes when they've approved it. `app` is the
- * name they see then, and in their account's list of signed-in apps.
+ * Signs in with a code the person approves in their browser. `show` gets the code; the sign-in comes when they've approved it. `app` is the
+ * name they see then, and in their account's list of signed-in apps. A website that gives
+ * none is called by its address.
  */
 export async function signIn(
   server: string,
@@ -221,7 +181,7 @@ export async function signIn(
       body: JSON.stringify({ client_id: "themespace-panel", ...body }),
       signal: limited(signal),
     });
-  const asked = await post("code", { scope: app }).catch((error) => {
+  const asked = await post("code", { scope: app ?? website() }).catch((error) => {
     throw signal?.aborted ? error : unreached();
   });
   if (!asked.ok) throw unanswered();

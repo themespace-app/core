@@ -1,0 +1,48 @@
+{
+  "name": "@themespace/svelte",
+  "version": "0.1.0",
+  "description": "ThemeSpace's theme panel for Svelte and SvelteKit.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": [
+    "*.css",
+    "./dist/web/*.js"
+  ],
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "svelte": "./dist/src/index.js"
+    },
+    "./core": {
+      "types": "./dist/types/core.d.ts",
+      "default": "./dist/src/core.js"
+    },
+    "./styles.css": "./dist/web/styles.css"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "svelte-check --fail-on-warnings",
+    "test": "tsx --test tests/*.test.ts",
+    "check": "npm run build && npm run typecheck && npm test"
+  },
+  "peerDependencies": {
+    "svelte": "^5.0.0"
+  },
+  "devDependencies": {
+    "@sveltejs/package": "4.0.1",
+    "@themespace/web": "file:../web",
+    "@types/node": "^24.0.0",
+    "esbuild": "0.25.12",
+    "playwright-core": "^1.61.0",
+    "svelte": "5.63.1",
+    "svelte-check": "4.8.2",
+    "svelte-first": "npm:svelte@5.0.0",
+    "tsx": "^4.23.13",
+    "typescript": "5.9.3"
+  }
+}

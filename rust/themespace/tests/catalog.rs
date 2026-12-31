@@ -1,7 +1,7 @@
 //! One catalogue serves the whole program, so this file tests one app's.
 use themespace::{
     Appearance::{Dark, Light},
-    Catalog, Settings, Tab, Theme,
+    Catalog, Collection, Settings, Tab, Theme,
 };
 
 const FILE: &str = r#"{"from": ["KQMX-HTZR"], "themes": [{"code": "KQMXHTZR", "theme": THEME}]}"#;
@@ -44,6 +44,9 @@ fn an_app_offers_only_what_its_developer_chose() {
     assert_eq!(list[1].id, id, "after the app's first themes");
     settings.remove(&id);
     assert_eq!(settings.theme(Dark).id, "house");
+
+    let collections: Vec<_> = Collection::all().iter().map(|c| c.name).collect();
+    assert_eq!(collections, ["Classics"], "only those it has themes of");
 }
 
 #[test]

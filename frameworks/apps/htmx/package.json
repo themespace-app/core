@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": { "@themespace/web": "file:../packs/web.tgz", "express": "5.3.0", "htmx.org": "2.0.11" }
+}

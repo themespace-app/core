@@ -53,6 +53,10 @@ const catalog = createCatalog([ours, pick("nord", "dracula"), tinted], { main: 4
 more. A file comes from `themespace catalog`, or from "Export your themes" in the panel.
 Without a catalogue, an app offers `themespace` and `tinted`.
 
+In the Next.js App Router, put the catalogue and the provider in a file of their own
+that starts with `"use client"`, and use that in `layout.tsx`. A catalogue holds
+functions, which a server component can't pass on. The same goes for `onChange`.
+
 ## Wearing the theme
 
 Style your app with the variables. An app made with shadcn/ui already does:
@@ -88,44 +92,48 @@ with `readSettings` from `@themespace/react/core`, which never throws.
 
 `@themespace/react/core` works without React, for a panel of your own.
 
+The browser has the same tabs as every list of ThemeSpace themes: All, Favorites,
+Mine, In use and Collections, with a choice of light or dark at the end. Stars and
+the person's own themes are kept in the settings, so they work offline. A tab
+that can't work in an app isn't there: Collections needs a theme of one of them in
+your catalogue, or `online`.
+
 ## Going online
 
-Nothing is requested unless you turn it on:
+Nothing is requested unless you turn it on. Until then a theme comes in as a file or pasted
+JSON, and the panel asks for no code or link, since it couldn't look one up:
 
 ```tsx
 <AppearancePanel online />
 ```
 
-This adds Explore, codes and links from ThemeSpace, and uploading. They ask
+This adds the Community collection, which is what people publish, codes and links from
+ThemeSpace, and uploading. They ask
 themespace.app, or the `server` you name, and only once someone uses them.
 
-A code for a private theme opens a ThemeSpace window, where its owner can send your
-app that one theme. Your app never gets access to their account. If your pages
-send `Cross-Origin-Opener-Policy`, use `same-origin-allow-popups`; the stricter
-`same-origin` cuts the window off from your app.
-
-That window can't reach a desktop app made with Electron or Tauri. There, let
-people sign in with a code they approve in their browser:
+"Sign in to ThemeSpace" in the account button's menu shows a code, which the person
+approves on themespace.app. It's the same on a website, in a desktop app, and in the
+[Rust panels](../rust). They see `appName` when they approve it and in their account's
+list of signed-in apps; without one, a website is called by its address. In a desktop app,
+say how to open a page too:
 
 ```tsx
 <AppearancePanel
   online
-  signIn="code"
   appName="Notebook"
   openPage={(address) => shell.openExternal(address)}
 />
 ```
 
-They see `appName` when they approve it, and in their account's list of signed-in apps.
-This keeps a token in `localStorage` that can read their saved themes, fonts and
-name, but change nothing. Don't use it on a website, where other scripts on the
-page could read the token.
+This keeps a token in `localStorage` until they sign out. It can read their saved themes,
+fonts and name, but change nothing. Any script on your pages could read it, so don't turn
+on `online` where you run scripts you don't trust.
 
 ## Working on it
 
 Theme rules live in [`lib`](../lib) and are bundled in. `npm run check` builds, then
 checks types and runs the tests. `npm run look -- <folder>` uses the built panel in Chromium and
-saves pictures. `npm run demo` serves it; add `?online`, `?signIn=code` or `?popup=no`
+saves pictures. `npm run demo` serves it; add `?online` or `?popup=no`
 to its address to see those. After changing what settings hold, run
 `npm run fixture` and the Rust tests.
 

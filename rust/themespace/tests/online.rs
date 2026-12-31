@@ -5,7 +5,7 @@ use std::{
 };
 
 use themespace::{
-    Settings, Theme,
+    Bring, Settings, Theme,
     online::{self, Opened},
 };
 
@@ -101,4 +101,26 @@ fn a_link_to_a_published_version_brings_its_theme() {
     assert_eq!((found.theme, found.private), (nord.clone(), false));
     assert_eq!(online::by_id(&address, "0b5f").unwrap(), None);
     assert_eq!(asked.join().unwrap(), ["/api/themes/0b5f"; 2]);
+}
+
+#[test]
+fn several_codes_bring_the_ones_that_open() {
+    let nord = Theme::by_code(Settings::default().code("nord").unwrap()).unwrap();
+    let (address, asked) = server(vec![(200, entry(nord)), (404, "{}".to_owned())]);
+    let bring = Bring::typed("bbbb-bbbc bbbb-bbbd", true);
+    assert!(bring.asks());
+    let brought = bring.ask(&address, None);
+    assert_eq!(brought.themes[0].theme, *nord);
+    assert_eq!(brought.themes[0].code.as_deref(), Some("SHJLK"));
+    let says = "No shared theme has the code BBBB-BBBD.";
+    assert_eq!(brought.problem.as_deref(), Some(says));
+    assert!(brought.locked && !brought.ended);
+    assert_eq!(asked.join().unwrap().len(), 2);
+
+    // Without an answer it doesn't wait for the rest.
+    let (address, asked) = server(vec![(503, "{}".to_owned())]);
+    let brought = Bring::typed("bbbb-bbbc bbbb-bbbd", true).ask(&address, None);
+    assert!(brought.themes.is_empty() && !brought.locked);
+    assert!(brought.problem.unwrap().ends_with("(BBBB-BBBC, BBBB-BBBD)"));
+    assert_eq!(asked.join().unwrap().len(), 1);
 }

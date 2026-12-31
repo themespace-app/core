@@ -1,0 +1,1 @@
+{ "uses": ["js"], "build": "npx waku build", "dev": "npx waku dev --port $PORT", "start": "npx waku start --port $PORT", "server": true }

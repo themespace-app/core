@@ -5,7 +5,7 @@ import type { Shade } from "../core/draft";
 import { nearest } from "../core/settings";
 import type { ThemeStore } from "../core/store";
 import { Drawn, type Box, type Thing } from "./drawn";
-import { useStore } from "./provider";
+import { useBeforePaint, useStore } from "./provider";
 
 type Layer = RefObject<HTMLElement | null>;
 
@@ -118,7 +118,8 @@ export function Picker({
 
   const stop = useRef(onStop);
   stop.current = onStop;
-  useEffect(() => {
+  // Escape works from the moment it shows.
+  useBeforePaint(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       // The app's own window stays open.

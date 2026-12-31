@@ -10,15 +10,16 @@ import {
   insert,
   mainList,
   remove,
+  setFavorite,
   type Settings,
 } from "../core/settings";
 import { AccountButton, count, SignInStep, useAccount } from "./account";
-import { Browser, FilePicker, readFile, type Browsing } from "./browser";
+import { Browser, type Browsing } from "./browser";
 import { cardOf, Cards, type Actions, type Card } from "./cards";
 import { InlineEditor } from "./editor";
 import { Add, Create } from "./icons";
 import { Modes, Sliders } from "./main";
-import { useSession, useStore, useThemeSpace } from "./provider";
+import { useBeforePaint, useSession, useStore, useThemeSpace } from "./provider";
 
 export type AppearancePanelProps = {
   /** The System, Light and Dark tiles. */
@@ -35,21 +36,15 @@ export type AppearancePanelProps = {
    */
   popup?: boolean;
   /**
-   * Explore, codes and links from ThemeSpace, and uploading. The server is asked only when
-   * someone uses one of them.
+   * Signing in to ThemeSpace, themes people publish, codes and links, and uploading. The
+   * server is asked only when someone uses one of them.
    */
   online?: boolean;
   /** Where codes and published themes come from. */
   server?: string;
   /**
-   * How someone opens their private themes. On a website, a ThemeSpace `window` sends
-   * just the one. Use `code` only in a desktop app: it signs the app in, and keeps a
-   * token in its storage.
-   */
-  signIn?: "window" | "code";
-  /**
    * What people see your app called when they approve its sign-in, and in their account's
-   * list of signed-in apps.
+   * list of signed-in apps. A website is called by its address without one.
    */
   appName?: string;
   /** Opens a page in the person's browser, where `window.open` doesn't. */
@@ -68,7 +63,6 @@ export function AppearancePanel({
   popup = true,
   online = false,
   server = defaultServer,
-  signIn = "window",
   appName,
   openPage = openTab,
   className = "",
@@ -78,20 +72,21 @@ export function AppearancePanel({
     session = useSession();
   const { message, say, editing } = session;
   const [browsing, setBrowsing] = useState<Browsing>();
-  const reach = { online, server, signsIn: signIn === "code", openPage, appName };
+  const reach = { online, server, openPage, appName };
   const account = useAccount(
     reach,
     () => close(),
     () => setBrowsing((at) => ({ tab: at?.tab ?? "all", importing: true })),
   );
+  // Otherwise every theme is on the first page already.
+  const hasMore = online || catalog.hasMore;
   const heading = useId(),
-    panel = useRef<HTMLDivElement>(null),
-    file = useRef<HTMLInputElement>(null);
+    panel = useRef<HTMLDivElement>(null);
   const inside = !!editing && !editing.popup;
   // Without a window around it, what was focused is gone when the page changes.
   const page = inside ? "edit" : browsing && !popup ? "browse" : "main",
     shown = useRef(page);
-  useEffect(() => {
+  useBeforePaint(() => {
     if (shown.current === page) return;
     shown.current = page;
     panel.current?.querySelector<HTMLElement>("[data-tsp-start]")?.focus();
@@ -104,8 +99,7 @@ export function AppearancePanel({
   }
   function browse(tab: Browsing["tab"]) {
     say(undefined);
-    // Everything else is on the first page already.
-    setBrowsing({ tab, importing: !online && !catalog.hasMore });
+    setBrowsing({ tab, importing: !hasMore });
   }
   /** Changes something; what was said before is no longer news. */
   function update(next: Settings) {
@@ -145,6 +139,10 @@ export function AppearancePanel({
       update(remove(settings, theme.id, catalog));
       say({ text: `Removed ${theme.name}.` });
     },
+    ...(hasMore && {
+      star: (theme: Theme, starred: boolean) =>
+        update(setFavorite(settings, theme.id, starred)),
+    }),
     ...(online && {
       copyLink: ({ theme, code }: Card) =>
         void copy(themeLink(server, code!), `Copied a link to ${theme.name}.`),
@@ -200,17 +198,10 @@ export function AppearancePanel({
                         setBrowsing({ tab: "mine", importing: false });
                       }}
                       onExport={saveAll}
-                      onImport={() => file.current!.click()}
-                    />
-                    <FilePicker
-                      picker={file}
-                      label="Import themes"
-                      accept=".json,application/json"
-                      onFile={(chosen) =>
-                        void readFile(chosen).then(account.addAll, (error: Error) =>
-                          say({ text: error.message, problem: true }),
-                        )
-                      }
+                      onImport={() => {
+                        say(undefined);
+                        setBrowsing({ tab: "all", importing: true });
+                      }}
                     />
                   </div>
                 )}

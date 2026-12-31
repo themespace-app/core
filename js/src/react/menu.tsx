@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { focused } from "./focus";
+import { Check } from "./icons";
 
 export type MenuItem = {
   label: string;
@@ -8,6 +10,8 @@ export type MenuItem = {
   disabled?: boolean;
   /** A line above it. */
   apart?: boolean;
+  /** Whether it's the chosen one, in a menu to choose from. */
+  on?: boolean;
 };
 
 /** A button with a menu. The browser's popover keeps it above everything and closes it. */
@@ -63,7 +67,7 @@ export function Menu({
   }, [id]);
   function move(event: KeyboardEvent) {
     const all = [...menu.current!.querySelectorAll<HTMLElement>("button:enabled")],
-      now = all.indexOf(document.activeElement as HTMLElement);
+      now = all.indexOf(focused()!);
     const next = {
       ArrowDown: (now + 1) % all.length,
       ArrowUp: (now - 1 + all.length) % all.length,
@@ -97,7 +101,8 @@ export function Menu({
             {item.run ? (
               <button
                 type="button"
-                role="menuitem"
+                role={item.on === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={item.on}
                 tabIndex={-1}
                 disabled={item.disabled}
                 className={item.danger ? "tsp-danger" : undefined}
@@ -107,6 +112,7 @@ export function Menu({
                 }}
               >
                 {item.label}
+                {item.on && <Check />}
               </button>
             ) : (
               <p>{item.label}</p>

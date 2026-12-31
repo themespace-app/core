@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import type { Appearance, Theme } from "../../../lib/theme";
 import { circle } from "../core/preview";
-import { appearances, codeFor, has, isOwn, uses, type Added, type Settings } from "../core/settings";
+import { appearances, codeFor, has, isFavorite, isOwn, uses, type Added, type Settings } from "../core/settings";
 import type { Catalog } from "../core/catalog";
-import { Customize, Edit, Moon, Remove, Share, Sun } from "./icons";
+import { Customize, Edit, Moon, Remove, Share, Star, Sun } from "./icons";
 import { Menu, type MenuItem } from "./menu";
 import { useThemeSpace } from "./provider";
 
@@ -25,6 +25,8 @@ export type Actions = {
   copyCode: (card: Card) => void;
   copyJson: (theme: Theme) => void;
   remove: (theme: Theme) => void;
+  /** Only where there's a list of favorites to see. */
+  star?: (theme: Theme, starred: boolean) => void;
   /** Only online. */
   copyLink?: (card: Card) => void;
   upload?: (theme: Theme) => void;
@@ -79,6 +81,13 @@ export function Cards({
               </button>
               {browsing && <p>By {theme.author}</p>}
             </div>
+            {actions?.star && !card.found && (
+              <Starred
+                theme={theme}
+                on={isFavorite(settings, theme.id)}
+                onStar={actions.star}
+              />
+            )}
             {actions && (
               <CardTools card={card} own={!card.found && isOwn(settings, theme.id)} {...actions} />
             )}
@@ -89,23 +98,35 @@ export function Cards({
   );
 }
 
+/** In the card's corner: whether it's one of their favorites. */
+function Starred({
+  theme,
+  on,
+  onStar,
+}: {
+  theme: Theme;
+  on: boolean;
+  onStar: (theme: Theme, starred: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="tsp-star"
+      title={on ? "Take out of favorites" : "Add to favorites"}
+      aria-label={`Favorite ${theme.name}`}
+      aria-pressed={on}
+      onClick={() => onStar(theme, !on)}
+    >
+      <Star />
+    </button>
+  );
+}
+
 /** A theme someone brought, before they decide. */
-export function Found({ card: { theme } }: { card: Card }) {
+export function Found({ card: { theme } }: { card: Pick<Card, "theme"> }) {
   return (
     <div className="tsp-card tsp-found">
-      <div className="tsp-circles">
-        {appearances
-          .filter((a) => has(theme, a))
-          .map((a) => (
-            <span
-              key={a}
-              className="tsp-picture"
-              role="img"
-              aria-label={`${theme.name} in ${a}`}
-              style={circle(theme, a)}
-            />
-          ))}
-      </div>
+      <Pair theme={theme} />
       <div className="tsp-name">
         <strong>{theme.name}</strong>
         <p>By {theme.author}</p>
@@ -113,6 +134,23 @@ export function Found({ card: { theme } }: { card: Card }) {
     </div>
   );
 }
+
+/** A theme's light and dark circles, to look at. */
+export const Pair = ({ theme }: { theme: Theme }) => (
+  <span className="tsp-circles">
+    {appearances
+      .filter((a) => has(theme, a))
+      .map((a) => (
+        <span
+          key={a}
+          className="tsp-picture"
+          role="img"
+          aria-label={`${theme.name} in ${a}`}
+          style={circle(theme, a)}
+        />
+      ))}
+  </span>
+);
 
 export function Tool({
   hint,

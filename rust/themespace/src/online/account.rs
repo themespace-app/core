@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{Error, Found, Login, address, agent, read, unreadable};
+use super::{Answer, Error, Found, Login, read, unreadable};
 use crate::{
     Added, Settings, Theme,
     hub::{Keep, mark},
@@ -111,18 +111,13 @@ pub fn account(login: &Login) -> Result<Option<Account>, Error> {
 pub fn save(login: &Login, unsaved: &Unsaved) -> Result<Saved, Error> {
     let path = format!("/api/library/theme/{}", unsaved.theme.id);
     let revision = unsaved.changes.then_some(unsaved.same.revision);
-    let answer = agent()
-        .put(address(login.server(), &path))
-        .config()
-        .http_status_as_error(false)
-        .build()
-        .header("Authorization", login.header())
-        .send_json(json!({ "item": unsaved.theme, "revision": revision }));
-    let status = answer.as_ref().map_or(0, |a| a.status().as_u16());
-    match status {
-        400 | 403 | 404 | 409 | 413 => {
-            let text = answer.ok().map(|mut a| a.body_mut().read_to_string());
-            let text = text.and_then(Result::ok).unwrap_or_default();
+    let body = json!({ "item": unsaved.theme, "revision": revision });
+    match login.ask("PUT", &path, Some(body)) {
+        Some(Answer {
+            status: 400 | 403 | 404 | 409 | 413,
+            text,
+        }) => {
+            let text = text.unwrap_or_default();
             let body: Value = serde_json::from_str(&text).unwrap_or_default();
             let why = body["error"].as_str().unwrap_or("ThemeSpace refused it.");
             // The other 409 is a full account.
@@ -131,8 +126,8 @@ pub fn save(login: &Login, unsaved: &Unsaved) -> Result<Saved, Error> {
                 false => Saved::Refused(Error(why.to_owned())),
             })
         }
-        401 => Ok(Saved::SignInEnded),
-        _ => {
+        Some(Answer { status: 401, .. }) => Ok(Saved::SignInEnded),
+        answer => {
             let revision = read(answer)?["revision"].as_u64();
             revision.map(Saved::Yes).ok_or_else(unreadable)
         }

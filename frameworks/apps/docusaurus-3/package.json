@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "dependencies": {
+    "@docusaurus/core": "3.10.2",
+    "@docusaurus/preset-classic": "3.10.2",
+    "@mdx-js/react": "3.1.1",
+    "@themespace/react": "file:../packs/js.tgz",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
