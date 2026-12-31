@@ -1,0 +1,19 @@
+[package]
+name = "tauri-plugin-themespace"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+description = "Connects a Tauri app's ThemeSpace panel to the person's other apps."
+repository = "https://github.com/themespace-app/core"
+homepage = "https://themespace.app"
+links = "tauri-plugin-themespace"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+tauri = { version = "2", default-features = false }
+themespace = { version = "0.1", path = "../themespace" }
+
+[workspace]

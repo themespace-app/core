@@ -1,1 +1,1 @@
-{ "uses": ["js"], "check": "npx install-electron && npx vite build && node hidden.mjs node check.mjs" }
+{ "uses": ["js", "electron"], "check": "npx install-electron && npx vite build && node hidden.mjs node check.mjs" }

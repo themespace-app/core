@@ -1,0 +1,24 @@
+[package]
+name = "themespace-electron"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[build-dependencies]
+napi-build = "2"
+
+[dependencies]
+napi = { version = "3", default-features = false, features = ["napi8"] }
+napi-derive = "3"
+themespace = { version = "0.1", path = "../../../rust/themespace" }
+
+[profile.release]
+strip = true
+lto = true
+
+[workspace]

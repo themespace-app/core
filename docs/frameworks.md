@@ -28,6 +28,14 @@ space.destroy();
 - `@themespace/web/element` defines `<themespace-panel>`, for pages without a framework.
 - `@themespace/web/styles.css` is the panel's look.
 
+## The hub in a desktop app
+
+`js/src/core/hub.ts` asks, and `hub::Link::answer` in the Rust crate `themespace` answers, in
+JSON. All it knows about sharing is there, so every app follows the same rules. Between them
+is one function that takes a text and gives one back: `globalThis.themespaceHub`, which
+`@themespace/electron` puts there, or the `ask` command of `tauri-plugin-themespace`. The store
+looks for either when it starts. Without one the panel has no row for the hub.
+
 ## What each wrapper offers
 
 | | |
@@ -70,7 +78,8 @@ node frameworks/check.mjs              # every app, which takes a while
 node frameworks/check.mjs nuxt-4       # one of them
 ```
 
-Build the packages first with `bash frameworks/build.sh`. Angular 22 needs
+Build the packages first with `bash frameworks/build.sh`, and for Electron and Tauri
+`frameworks/electron` with `npm run build`. Angular 22 needs
 Node 24.15 or newer. Electron and Tauri also need Xvnc, and Tauri its driver.
 
 Everything runs in Chromium, except Tauri's app, which is WebKitGTK. Safari, Firefox,

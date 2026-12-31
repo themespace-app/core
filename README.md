@@ -17,6 +17,8 @@ offline, and takes any theme made on [ThemeSpace](https://themespace.app).
 | Angular | [`@themespace/angular`](frameworks/angular/) |
 | Solid, SolidStart | [`@themespace/solid`](frameworks/solid/) |
 | Any other web page | [`@themespace/web`](frameworks/web/) |
+| The hub, in an Electron app | [`@themespace/electron`](frameworks/electron/) |
+| The hub, in a Tauri app | [`tauri-plugin-themespace`](rust/tauri-plugin-themespace/) |
 | egui | [`themespace-egui`](rust/themespace-egui/) |
 | GPUI | [`themespace-gpui`](rust/themespace-gpui/) |
 | Any Rust app, with your own UI | [`themespace`](rust/themespace/) |

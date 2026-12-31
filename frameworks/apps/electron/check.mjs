@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const { listen, use } = await import(pathToFileURL(process.env.CHECK).href);
 const { _electron } = createRequire(join(dirname(process.env.CHECK), "web/package.json"))("playwright-core");
+const { useHub } = await import("./hub.mjs");
 const here = fileURLToPath(new URL(".", import.meta.url));
 const picture = (name) => execFileSync("import", ["-window", "root", join(here, "..", `electron-${name}.png`)]);
 const wrong = [];
@@ -37,6 +38,8 @@ try {
   const said = listen(page);
   wrong.push(...(await use(page, { visit: () => page.reload() })));
   picture("app");
+  wrong.push(...(await useHub(page, { visit: () => page.reload() })));
+  picture("hub");
   if (asked.length) wrong.push(`asked for ${asked} before anyone signed in`);
 
   if (await page.evaluate(() => "require" in window || "process" in window)) wrong.push("the page can reach Node");

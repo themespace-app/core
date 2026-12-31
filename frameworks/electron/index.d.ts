@@ -1,0 +1,11 @@
+export type ConnectOptions = {
+  /** What people's other apps call this one. Without it, `app.getName()`. */
+  name?: string;
+  /**
+   * Whether a page may use the hub, by its address. Without it, your app's own pages may:
+   * those that aren't on the web, and a dev server's while the app isn't packaged.
+   */
+  allow?: (address: string) => boolean;
+};
+/** Connects the panel to the person's other apps. Call it in the main process, before a window opens. */
+export function connect(options?: ConnectOptions): void;
