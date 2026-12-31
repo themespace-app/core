@@ -233,6 +233,75 @@ fn paint_switch(ui: &Ui, colors: &Colors, response: &Response, on: bool) {
         .circle_filled(egui::pos2(x, rect.center().y), 7.0, knob);
 }
 
+/// A row that's ticked, not ticked, or `None` for some of what it stands for. Where the
+/// rest of it goes, and the click.
+pub(crate) fn tick_row(
+    ui: &mut Ui,
+    colors: &Colors,
+    on: Option<bool>,
+    name: &str,
+    corners: CornerRadius,
+) -> (Rect, Response) {
+    let size = vec2(ui.available_width(), 46.0);
+    let (whole, response) = ui.allocate_exact_size(size, Sense::click());
+    response.widget_info(|| {
+        let enabled = ui.is_enabled();
+        let mut info = WidgetInfo::labeled(Kind::CheckBox, enabled, name);
+        info.selected = on;
+        info
+    });
+    if response.hovered() {
+        ui.painter().rect_filled(whole, corners, raised(ui, 0.08));
+    }
+    let middle = egui::pos2(whole.left() + 22.0, whole.center().y);
+    let tick = Rect::from_center_size(middle, vec2(16.0, 16.0));
+    let painter = ui.painter();
+    if on == Some(false) {
+        let edge = Stroke::new(1.0, ui.visuals().weak_text_color());
+        painter.rect_stroke(tick, 3.0, edge, StrokeKind::Inside);
+    } else {
+        painter.rect_filled(tick, 3.0, color32(colors.accent_fill));
+        let ink = Stroke::new(2.0, color32(colors.accent_foreground));
+        let at = |x, y| tick.min + vec2(x, y);
+        match on {
+            None => painter.line_segment([at(4.0, 8.0), at(12.0, 8.0)], ink),
+            _ => painter.line(vec![at(3.5, 8.5), at(6.5, 11.5), at(12.5, 4.5)], ink),
+        };
+    }
+    if response.has_focus() {
+        let edge = ui.visuals().widgets.active.bg_stroke;
+        painter.rect_stroke(tick.expand(3.0), 5.0, edge, StrokeKind::Inside);
+    }
+    let rest = Rect::from_min_max(egui::pos2(tick.right() + 12.0, whole.top()), whole.max);
+    (rest, response)
+}
+
+/// A line of text in the middle of `rect`, or two, cut off where it ends.
+pub(crate) fn words(ui: &Ui, rect: Rect, first: RichText, second: Option<&str>) {
+    let width = rect.width() - 14.0;
+    let galley = |text: RichText| {
+        let wrap = Some(egui::TextWrapMode::Truncate);
+        egui::WidgetText::from(text).into_galley(ui, wrap, width, TextStyle::Body)
+    };
+    let first = galley(first);
+    let second = second.map(|text| galley(RichText::new(text).small().weak()));
+    let height = first.size().y + second.as_ref().map_or(0.0, |s| s.size().y);
+    let mut at = egui::pos2(rect.left(), rect.center().y - height / 2.0);
+    for line in std::iter::once(first).chain(second) {
+        let next = at + vec2(0.0, line.size().y);
+        ui.painter().galley(at, line, ui.visuals().text_color());
+        at = next;
+    }
+}
+
+/// Marks a field whose text didn't work.
+pub(crate) fn wrong(ui: &Ui, field: &Response) {
+    let corner = ui.visuals().widgets.inactive.corner_radius;
+    let edge = Stroke::new(1.0, ui.visuals().error_fg_color);
+    ui.painter()
+        .rect_stroke(field.rect, corner, edge, StrokeKind::Inside);
+}
+
 /// A quiet outline around things that belong together.
 pub(crate) fn card(ui: &Ui) -> Frame {
     Frame::new()

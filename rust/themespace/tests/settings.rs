@@ -1,8 +1,8 @@
 use themespace::{
     Added,
     Appearance::{Dark, Light},
-    CONTROLS, Catalog, Collection, Color, Mode, Pasted, ROLES, Settings, Tab, Theme, preview,
-    read_code, show_code, theme_link, upload_link,
+    Bring, CONTROLS, Catalog, Collection, Color, Mode, Pasted, ROLES, Settings, Tab, Theme,
+    preview, read_code, show_code, theme_link, upload_link,
 };
 
 fn nord() -> Theme {
@@ -523,4 +523,77 @@ fn a_link_can_carry_the_whole_theme() {
             "This link is incomplete. Copy all of it."
         );
     }
+}
+
+/// What `text` brings, by name, and what it says about the rest.
+fn typed(text: &str) -> (Vec<String>, Option<String>) {
+    let bring = Bring::typed(text, true);
+    assert!(!bring.asks(), "{text}");
+    let brought = bring.done();
+    let names = brought.themes.into_iter().map(|added| added.theme.name);
+    (names.collect(), brought.problem)
+}
+
+#[test]
+fn many_themes_can_be_brought_in_at_once() {
+    let names = |names: &[&str]| names.iter().map(|&n| n.to_owned()).collect::<Vec<_>>();
+    let settings = Settings::default();
+    let code = |id| settings.code(id).unwrap().to_owned();
+    let (nord, dracula) = (code("nord"), code("dracula"));
+    let both = (names(&["Nord", "Dracula"]), None);
+    let link = |code: &str| format!("https://themespace.app/themes/{code}");
+    for between in [" ", ", ", "\n", " \n, "] {
+        assert_eq!(typed(&format!("{nord}{between}{dracula}")), both);
+        let links = format!("{}{between}{}", link(&nord), link(&dracula));
+        assert_eq!(typed(&links), both);
+    }
+    // One code, however it's typed, and each theme once.
+    let spaced = format!("{} {}", &nord[..2], &nord[2..]);
+    assert_eq!(typed(&spaced), (names(&["Nord"]), None));
+    assert_eq!(typed(&format!("{nord} {nord}")).0, names(&["Nord"]));
+
+    let not = "That isn't a theme code, link or JSON. Codes are 5 or 8 letters without \
+        vowels, like SHJLK or KQMX-HTZR.";
+    assert_eq!(typed("hello there"), (vec![], Some(not.to_owned())));
+    let (some, problem) = typed(&format!("{nord} hello {}", link("oops")));
+    assert_eq!(some, names(&["Nord"]));
+    let which = " (hello, https://themespace.app/themes/oops)";
+    assert_eq!(problem.unwrap(), format!("{not}{which}"));
+
+    // Offline there's nowhere to open a code.
+    let offline = Bring::typed(&nord, false).done();
+    assert_eq!(
+        offline.problem.as_deref(),
+        Some("That isn't a theme's JSON.")
+    );
+    assert!(Bring::typed("kqmx-htzr", true).asks());
+}
+
+#[test]
+fn many_files_can_be_brought_in_at_once() {
+    let theme = |name: &str| {
+        let mut theme = nord();
+        theme.name = name.to_owned();
+        theme.to_json()
+    };
+    let file = |name: &str, text: &str| (name.to_owned(), Ok(text.to_owned()));
+    let brought = Bring::files(vec![
+        file("a.json", &format!("\u{feff}{}", theme("A"))),
+        file("list.json", &format!("[{},{}]", theme("B"), theme("C"))),
+        file("broken.json", "{"),
+    ])
+    .done();
+    let names: Vec<_> = brought.themes.iter().map(|a| &a.theme.name[..]).collect();
+    assert_eq!(names, ["A", "B", "C"]);
+    let broken = "That JSON is incomplete or has a mistake in it.";
+    assert_eq!(brought.problem.unwrap(), format!("broken.json: {broken}"));
+    let one = Bring::files(vec![file("broken.json", "{")]).done();
+    assert_eq!(one.problem.as_deref(), Some(broken));
+    let mixed = Bring::files(vec![
+        file("a.json", "{"),
+        file("b.json", "[]"),
+        file("c", "x"),
+    ]);
+    let problem = mixed.done().problem.unwrap();
+    assert_eq!(problem, "These couldn't be opened: a.json, b.json, c.");
 }

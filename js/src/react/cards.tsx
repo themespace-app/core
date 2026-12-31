@@ -123,22 +123,10 @@ function Starred({
 }
 
 /** A theme someone brought, before they decide. */
-export function Found({ card: { theme } }: { card: Card }) {
+export function Found({ card: { theme } }: { card: Pick<Card, "theme"> }) {
   return (
     <div className="tsp-card tsp-found">
-      <div className="tsp-circles">
-        {appearances
-          .filter((a) => has(theme, a))
-          .map((a) => (
-            <span
-              key={a}
-              className="tsp-picture"
-              role="img"
-              aria-label={`${theme.name} in ${a}`}
-              style={circle(theme, a)}
-            />
-          ))}
-      </div>
+      <Pair theme={theme} />
       <div className="tsp-name">
         <strong>{theme.name}</strong>
         <p>By {theme.author}</p>
@@ -146,6 +134,23 @@ export function Found({ card: { theme } }: { card: Card }) {
     </div>
   );
 }
+
+/** A theme's light and dark circles, to look at. */
+export const Pair = ({ theme }: { theme: Theme }) => (
+  <span className="tsp-circles">
+    {appearances
+      .filter((a) => has(theme, a))
+      .map((a) => (
+        <span
+          key={a}
+          className="tsp-picture"
+          role="img"
+          aria-label={`${theme.name} in ${a}`}
+          style={circle(theme, a)}
+        />
+      ))}
+  </span>
+);
 
 export function Tool({
   hint,

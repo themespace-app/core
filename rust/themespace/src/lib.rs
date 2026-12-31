@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod bring;
 mod catalog;
 mod collections;
 mod color;
@@ -23,6 +24,7 @@ use std::{collections::BTreeMap, env, fmt, path::Path};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
 use serde_json::Value;
 
+pub use bring::{Bring, Brought};
 pub use catalog::Catalog;
 pub use collections::Collection;
 pub use color::Color;

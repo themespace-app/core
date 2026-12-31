@@ -78,7 +78,7 @@ try {
     const go = async (name) => page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
     const box = (locator) => locator.boundingBox();
     const near = (a, b, why) => assert.ok(Math.abs(a - b) <= 1, `${why}: ${a}, not ${b}`);
-    const themeCode = page.getByLabel("Theme code or link");
+    const themeCode = page.getByLabel("Theme codes or links");
     const wait = (ms = 350) => page.waitForTimeout(ms);
     /** Nothing in a scrolling or clipped box is cut off by the window. */
     const inWindow = async (locator, why) => {
@@ -342,13 +342,13 @@ try {
     assert.equal(await themeCode.count(), 0, "a code needs ThemeSpace");
     for (const wrong of ["hello", "kqmx-htzr", "https://themespace.app/themes/SHJLK"]) {
       await page.getByLabel("Theme JSON").fill(wrong);
-      await button("Import theme").click();
+      await button("Import").click();
       await says("That isn't a theme's JSON.");
     }
     await shot("import-wrong");
     await page.getByLabel("Theme JSON").fill(JSON.stringify({ ...presets[9], id: "pasted", name: "Pasted" }));
     await shot("import-json");
-    await button("Import theme").click();
+    await button("Import").click();
     // The app wears it, and nothing is saved until it's kept.
     const tried = page.getByRole("region", { name: "Trying Pasted" });
     await tried.waitFor();
@@ -371,13 +371,13 @@ try {
       await button("Add theme").click();
       await button("Import").click();
       await page.getByLabel("Theme JSON").fill(JSON.stringify({ ...presets[9], id: "pasted", name: "Pasted" }));
-      await button("Import theme").click();
+      await button("Import").click();
     };
     if (width > 600) {
       await button("Create theme").click();
       await paste();
       await says("Save or close the theme you're making first.");
-      await page.getByRole("dialog", { name: "Import a theme" }).getByRole("button", { name: "Close" }).click();
+      await page.getByRole("dialog", { name: "Import themes" }).getByRole("button", { name: "Close" }).click();
       await button("Close").click();
     }
     await paste();
@@ -410,9 +410,36 @@ try {
     await button("Remove My blossom").click();
     await item("Remove theme").click();
     await button("Export or import themes").click();
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), item("Import themes").click()]);
-    await chooser.setFiles(file);
-    await says("Added My blossom.");
+    // The same page as from "Add theme", not a file window.
+    await item("Import themes").click();
+    await page.getByRole("dialog", { name: "Import themes" }).waitFor();
+    const choose = async (files) => {
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button("Choose files").click()]);
+      await chooser.setFiles(files);
+    };
+    await choose(file);
+    await page.getByRole("region", { name: "Trying My blossom" }).waitFor();
+    await button("Keep").click();
+    await says("Now using My blossom.");
+    // Many at once show first, to choose from.
+    const called = (name) => ({ ...presets[9], id: name.toLowerCase(), name });
+    const json = (name, value) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(value)) });
+    await button("Export or import themes").click();
+    await item("Import themes").click();
+    await choose([json("a.json", called("Alder")), json("b.json", [called("Birch"), called("Cedar")]), json("c.json", {})]);
+    await says("c.json: ");
+    await page.getByRole("checkbox", { name: "All 3 themes" }).waitFor();
+    assert.ok(!(await page.evaluate(() => localStorage.themespace)).includes("Alder"), "nothing is kept yet");
+    await page.getByRole("checkbox", { name: /^Birch/ }).uncheck();
+    await shot("import-several");
+    await button("Add 2 themes").click();
+    await says("Added 2 themes.");
+    const kept = await page.evaluate(() => localStorage.themespace);
+    assert.ok(kept.includes("Alder") && kept.includes("Cedar") && !kept.includes("Birch"));
+    for (const name of ["Alder", "Cedar"]) {
+      await button(`Remove ${name}`).click();
+      await item("Remove theme").click();
+    }
     assert.deepEqual(asked, [], "an offline app asks nothing");
 
     // ---- With ThemeSpace.
@@ -440,14 +467,25 @@ try {
     await button("Use Lantern for dark").click();
     await button("Import").click();
     await themeCode.fill("hello");
-    await button("Import theme").click();
+    await button("Import").click();
     await says("That isn't a theme code");
     await themeCode.fill("bbbb-bbbb");
-    await button("Import theme").click();
+    await button("Import").click();
     await says("No shared theme has the code BBBB-BBBB.");
+    // Several at once, pasted as a list, with one that's private.
+    await page.evaluate(() => navigator.clipboard.writeText("kqmx-htzr\nkqmx-htzs\nbcdf-ghjk\n"));
+    await themeCode.fill("");
+    await themeCode.press("ControlOrMeta+v");
+    assert.equal(await themeCode.inputValue(), "kqmx-htzr kqmx-htzs bcdf-ghjk");
+    await themeCode.press("Enter");
+    await page.getByRole("checkbox", { name: "All 2 themes" }).waitFor();
+    await says("No shared theme has the code BCDF-GHJK.");
+    await page.getByText("If it's one of your private themes, sign in to add it.").waitFor();
+    await shot("import-several-codes");
+    await button("Choose another").click();
     // A private one opens once its owner has signed in.
     await themeCode.fill("bcdf-ghjk");
-    await button("Import theme").click();
+    await button("Import").click();
     await page.getByText("If it's one of your private themes, sign in to add it.").waitFor();
     await shot("import-private");
     approve = true;
@@ -465,10 +503,10 @@ try {
     await button("Add theme").click();
     await button("Import").click();
     await themeCode.fill(`https://themespace.app/themes/${publishedId}`);
-    await button("Import theme").click();
+    await button("Import").click();
     await button("Choose another").click();
     await themeCode.waitFor();
-    await button("Import theme").click();
+    await button("Import").click();
     await button("Try it").click();
     await page.getByRole("region", { name: "Trying Lantern" }).waitFor();
     await button("Keep").click();

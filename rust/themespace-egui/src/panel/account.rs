@@ -57,7 +57,12 @@ impl AppearancePanel {
             #[cfg(feature = "online")]
             Some(Choice::SignOut) => self.sign_out(),
             Some(Choice::Export) => self.export(ui, settings),
-            Some(Choice::Import) => self.import_all(ui),
+            Some(Choice::Import) => {
+                self.open_browser();
+                if let Some(browser) = &mut self.browser {
+                    browser.import = Some(Import::default());
+                }
+            }
             None => {}
         }
     }
@@ -189,25 +194,9 @@ impl AppearancePanel {
         }
     }
 
-    fn import_all(&mut self, ui: &Ui) {
-        #[cfg(feature = "files")]
-        {
-            self.opening = Some(files::pick(ui.ctx(), "Themes", &["json"], files::theme));
-            self.message = None;
-        }
-        #[cfg(not(feature = "files"))]
-        {
-            let _ = ui;
-            self.open_browser();
-            if let Some(browser) = &mut self.browser {
-                browser.import = Some(Import::default());
-            }
-        }
-    }
-
-    /// Takes in a file someone saved or chose from the menu.
+    /// Says how saving a file went.
     #[cfg(feature = "files")]
-    pub(super) fn finish_files(&mut self, ui: &Ui, settings: &mut Settings) {
+    pub(super) fn finish_files(&mut self, settings: &Settings) {
         if let Some(answer) = self.saving.as_ref().and_then(Waiting::take) {
             self.saving = None;
             self.message = match answer {
@@ -218,14 +207,6 @@ impl AppearancePanel {
                 Ok(None) => None,
                 Err(error) => Some(Message::Problem(error.to_string())),
             };
-        }
-        if let Some(answer) = self.opening.as_ref().and_then(Waiting::take) {
-            self.opening = None;
-            match answer {
-                Ok(Some(text)) => self.add_all(ui, settings, &text),
-                Ok(None) => {}
-                Err(error) => self.message = Some(Message::Problem(error.to_string())),
-            }
         }
     }
 }

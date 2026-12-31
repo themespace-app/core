@@ -137,9 +137,13 @@ impl AppearancePanel {
             #[cfg(feature = "online")]
             Choice::SignOut => self.sign_out(cx),
             Choice::Export => self.export(cx),
-            Choice::Import => self.choose_theme_file(Self::add_all, cx),
+            Choice::Import => {
+                self.open_browser(window, cx);
+                if let Some(browser) = &mut self.browser {
+                    browser.importing = true;
+                }
+            }
         }
-        let _ = window;
         cx.notify();
     }
 

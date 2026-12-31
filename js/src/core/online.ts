@@ -102,10 +102,17 @@ export async function lookUp(
   return theme;
 }
 
+/** Nobody can open the published theme a link names. */
+export class Gone extends Error {
+  constructor() {
+    super("That theme isn't public anymore.");
+  }
+}
+
 /** The published theme a link names by its ID. */
 export async function lookUpPublished(id: string, server = defaultServer): Promise<Found> {
   const answer = await get(server, `/api/themes/${id}`);
-  if (!answer) throw new Error("That theme isn't public anymore.");
+  if (!answer) throw new Gone();
   const theme = found(answer);
   if (!theme) throw unreadable();
   return theme;

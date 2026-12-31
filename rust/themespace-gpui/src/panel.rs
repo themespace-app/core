@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use gpui_kit::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
     FocusHandle, FontWeight, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -21,8 +23,7 @@ use gpui_kit::{
 #[cfg(feature = "online")]
 use themespace::online::{self, Found, Login, SignIn};
 use themespace::{
-    Added, Appearance, CONTROLS, Collection, Color, Control, Draft, Mode, Pasted, Settings, Tab,
-    Theme,
+    Added, Appearance, CONTROLS, Collection, Color, Control, Draft, Mode, Settings, Tab, Theme,
     hub::{Hub, Keep},
     show_code,
 };
@@ -89,6 +90,8 @@ pub struct AppearancePanel {
     browser: Option<Browser>,
     /// Where the keyboard starts on each page of "Add a theme", so Escape closes it.
     browser_focus: FocusHandle,
+    /// "Try it", where the keyboard is once a theme is found.
+    try_focus: FocusHandle,
     editor: Option<Box<Editor>>,
     trying: Option<Trying>,
     /// The app draws the editor and the bar itself, with `over_every_page`.
@@ -134,7 +137,8 @@ struct SigningIn {
 enum Message {
     Done(SharedString),
     Problem(SharedString),
-    /// A code that opened nothing, which signing in may change.
+    /// A code that opened nothing, which signing in may change. Then what was typed, to
+    /// open again.
     #[cfg(feature = "online")]
     Locked(SharedString, String),
 }
@@ -151,10 +155,12 @@ struct Browser {
     starred: Vec<String>,
     shown: usize,
     importing: bool,
-    /// What a code or link turned out to be.
-    found: Option<Added>,
-    /// The page the keyboard was last put on: importing or not, and with a theme found.
-    focused: Option<(bool, bool)>,
+    /// What was brought in, before someone decides.
+    found: Vec<Added>,
+    /// The ones of those that aren't ticked, by their place in the list.
+    left: BTreeSet<usize>,
+    /// The page the keyboard was last put on: importing or not, and how many were found.
+    focused: Option<(bool, usize)>,
 }
 
 impl Browser {
@@ -358,6 +364,7 @@ impl AppearancePanel {
             sharing: Sharing::default(),
             browser: None,
             browser_focus: cx.focus_handle(),
+            try_focus: cx.focus_handle(),
             editor: None,
             trying: None,
             floats: false,

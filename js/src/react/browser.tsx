@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Appearance, Theme } from "../../../lib/theme";
 import { explore, savedThemes, type Found as Published } from "../core/online";
 import { circle } from "../core/preview";
 import { collections, community, type Collection } from "../core/collections";
-import { has, nearest, search } from "../core/settings";
+import { has, nearest, search, type Added } from "../core/settings";
 import { AccountLine, count, Offer, SignInStep, Waiting, type Account, type Online } from "./account";
-import { cardOf, Cards, Found, Tool, type Actions, type Card } from "./cards";
+import { cardOf, Cards, Found, Pair, Tool, type Actions, type Card } from "./cards";
 import { Add, Back, Both, Close, Down, Globe, Import, Moon, Search, Sun } from "./icons";
 import { Menu } from "./menu";
 import { useBeforePaint, useSession, useStore, useThemeSpace } from "./provider";
@@ -47,7 +47,7 @@ export function Browser({
   const { account, at, onMove, onClose, message, online } = rest;
   const { catalog } = useStore();
   const [query, setQuery] = useState("");
-  const title = at.importing ? "Import a theme" : "Add a theme";
+  const title = at.importing ? "Import themes" : "Add a theme";
   const page = (
     <div className="tsp-page">
       <div className="tsp-row tsp-top">
@@ -441,7 +441,7 @@ function Nothing({
 
 const example = `{\n  "schemaVersion": 1,\n  "name": "Rosewood",\n  "modes": { … }\n}`;
 
-/** Bringing in a theme with a file or pasted JSON, and online with a code or link. */
+/** Bringing in themes with files or pasted JSON, and online with codes or links. */
 function Importing({ account, message, online, onMove, onClose }: Shared) {
   const { say, message: said } = useSession(),
     { catalog } = useStore();
@@ -456,25 +456,19 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
     set(event.target.value);
     say(undefined);
   };
+  if (found && found.length > 1)
+    return <Several key={found.map((f) => f.theme.id).join()} found={found} account={account} message={message} />;
   if (found)
     return (
       <div className="tsp-importing">
         <div className="tsp-fields">
           {message}
-          <Found card={found} />
+          <SignInStep account={account} />
+          <Found card={found[0]} />
         </div>
         <div className="tsp-row tsp-end">
-          <button
-            type="button"
-            className="tsp-button"
-            onClick={() => {
-              say(undefined);
-              account.forget();
-            }}
-          >
-            Choose another
-          </button>
-          <button type="button" className="tsp-button" onClick={account.addFound}>
+          <Another account={account} />
+          <button type="button" className="tsp-button" onClick={() => account.addFound(found)}>
             <Add />
             Add
           </button>
@@ -502,7 +496,7 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
         {online && (
           <>
             <label className="tsp-field">
-              Theme code or link
+              Theme codes or links
               <input
                 className="tsp-input"
                 aria-invalid={!!said?.problem && !!code.trim()}
@@ -512,6 +506,15 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
                 autoComplete="off"
                 spellCheck={false}
                 onChange={typing(setCode)}
+                onPaste={(event) => {
+                  // A field with one line would join the lines of a list.
+                  const lines = event.clipboardData.getData("text").trim().split(/\s*\n\s*/);
+                  if (lines.length < 2) return;
+                  event.preventDefault();
+                  const { value, selectionStart: from, selectionEnd: to } = event.currentTarget;
+                  setCode(value.slice(0, from!) + lines.join(" ") + value.slice(to!));
+                  say(undefined);
+                }}
               />
             </label>
             {account.busy ? (
@@ -519,7 +522,8 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
             ) : (
               !account.signingIn && (
                 <p className="tsp-quiet">
-                  From a theme's page on ThemeSpace, or someone who shared theirs.
+                  From a theme's page on ThemeSpace, or someone who shared theirs. Put a space
+                  between several.
                 </p>
               )
             )}
@@ -528,21 +532,18 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
           </>
         )}
         <DropBox
-          title="Theme file"
-          hint="Drop a ThemeSpace .json file, or choose one"
+          title="Theme files"
+          hint="Drop ThemeSpace .json files, or choose them"
           action={
             <>
               <Import />
-              Choose file
+              Choose files
             </>
           }
           accept=".json,application/json"
           disabled={waiting}
-          onFile={(file) =>
-            void readFile(file).then(account.bring, (error: Error) =>
-              say({ text: error.message, problem: true }),
-            )
-          }
+          many
+          onFiles={(chosen) => void account.bringFiles(chosen)}
         />
         <label className="tsp-field">
           Theme JSON
@@ -576,36 +577,119 @@ function Importing({ account, message, online, onMove, onClose }: Shared) {
           disabled={!entered || waiting}
         >
           <Add />
-          Import theme
+          Import
         </button>
       </div>
     </form>
   );
 }
 
-/** The text of a theme file. */
-export async function readFile(file: File): Promise<string> {
-  if (file.size > 1024 * 1024) throw new Error("Choose a theme file smaller than 1 MB.");
-  return file.text().catch(() => {
-    throw new Error("That file couldn't be opened. Choose another.");
-  });
+function Another({ account }: { account: Account }) {
+  const { say } = useSession();
+  return (
+    <button
+      type="button"
+      className="tsp-button"
+      onClick={() => {
+        say(undefined);
+        account.forget();
+      }}
+    >
+      Choose another
+    </button>
+  );
 }
 
-/** Takes a file, chosen or dropped. */
+/** Several themes someone brought, to choose which to keep. */
+function Several({
+  found,
+  account,
+  message,
+}: {
+  found: Added[];
+  account: Account;
+  message: ReactNode;
+}) {
+  const [left, setLeft] = useState<ReadonlySet<Added>>(new Set());
+  const chosen = found.filter((added) => !left.has(added)),
+    all = useRef<HTMLInputElement>(null);
+  useBeforePaint(() => all.current!.focus(), []);
+  useBeforePaint(() => {
+    all.current!.indeterminate = left.size > 0 && chosen.length > 0;
+  });
+  return (
+    <form
+      className="tsp-importing"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (chosen.length) account.addFound(chosen);
+      }}
+    >
+      <div className="tsp-fields">
+        {message}
+        <SignInStep account={account} />
+        <div className="tsp-several">
+          <label className="tsp-pick">
+            <input
+              ref={all}
+              type="checkbox"
+              checked={!left.size}
+              onChange={() => setLeft(new Set(left.size ? [] : found))}
+            />
+            <strong>All {count(found)}</strong>
+          </label>
+          {found.map((added, i) => (
+            <label key={i} className="tsp-pick">
+              <input
+                type="checkbox"
+                checked={!left.has(added)}
+                onChange={() => {
+                  const next = new Set(left);
+                  if (!next.delete(added)) next.add(added);
+                  setLeft(next);
+                }}
+              />
+              <Pair theme={added.theme} />
+              <span className="tsp-name">
+                <strong>{added.theme.name}</strong>
+                <span>By {added.theme.author}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="tsp-row tsp-end">
+        <Another account={account} />
+        <button
+          className={`tsp-button${chosen.length ? " tsp-primary" : ""}`}
+          disabled={!chosen.length || account.busy}
+        >
+          <Add />
+          Add {count(chosen)}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Takes files, chosen or dropped. */
 export function DropBox({
   title,
   hint,
   action,
   accept,
   disabled,
-  onFile,
+  many = false,
+  onFiles,
 }: {
   title: string;
   hint: string;
   action: ReactNode;
   accept: string;
   disabled: boolean;
-  onFile: (file: File) => void;
+  /** Takes more than one at once. */
+  many?: boolean;
+  onFiles: (files: File[]) => void;
 }) {
   const picker = useRef<HTMLInputElement>(null),
     [over, setOver] = useState(false);
@@ -622,8 +706,8 @@ export function DropBox({
       onDrop={(event) => {
         event.preventDefault();
         setOver(false);
-        const [file] = event.dataTransfer.files;
-        if (file && !disabled) onFile(file);
+        const dropped = [...event.dataTransfer.files].slice(0, many ? undefined : 1);
+        if (dropped.length && !disabled) onFiles(dropped);
       }}
     >
       <div>
@@ -638,36 +722,21 @@ export function DropBox({
       >
         {action}
       </button>
-      <FilePicker picker={picker} label={title} accept={accept} onFile={onFile} />
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        multiple={many}
+        aria-label={title}
+        accept={accept}
+        onChange={(event) => {
+          const chosen = [...event.target.files!];
+          // The same file can be chosen again.
+          event.target.value = "";
+          if (chosen.length) onFiles(chosen);
+        }}
+      />
     </div>
-  );
-}
-
-export function FilePicker({
-  picker,
-  label,
-  accept,
-  onFile,
-}: {
-  picker: RefObject<HTMLInputElement | null>;
-  label: string;
-  accept: string;
-  onFile: (file: File) => void;
-}) {
-  return (
-    <input
-      ref={picker}
-      type="file"
-      hidden
-      aria-label={label}
-      accept={accept}
-      onChange={(event) => {
-        const file = event.target.files?.[0];
-        // The same file can be chosen again.
-        event.target.value = "";
-        if (file) onFile(file);
-      }}
-    />
   );
 }
 

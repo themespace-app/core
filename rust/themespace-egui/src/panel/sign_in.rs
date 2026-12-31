@@ -2,51 +2,28 @@
 use super::*;
 
 impl AppearancePanel {
-    pub(super) fn look_up(&mut self, ctx: &egui::Context, wanted: Wanted) {
-        let (server, login, asked) = (self.server.clone(), self.login.clone(), wanted.clone());
+    /// Opens what only ThemeSpace can. `entered` is to open again after signing in.
+    pub(super) fn look_up(&mut self, ctx: &egui::Context, bring: Bring, entered: String) {
+        let (server, login) = (self.server.clone(), self.login.clone());
         self.message = None;
-        let answer = Waiting::start(ctx, move || match asked {
-            Wanted::Code(code) => online::by_code(&server, &code, login.as_ref()),
-            Wanted::Published(id) => Ok(match online::by_id(&server, &id)? {
-                Some(found) => Opened::Theme(Box::new(found)),
-                None => Opened::Nothing,
-            }),
-        });
-        self.lookup = Some((wanted, answer));
+        let answer = Waiting::start(ctx, move || Ok(bring.ask(&server, login.as_ref())));
+        self.lookup = Some((entered, answer));
     }
 
     pub(super) fn finish_lookup(&mut self) {
-        let Some((wanted, answer)) = &self.lookup else {
+        let Some(Ok(brought)) = self.lookup.as_ref().and_then(|(_, answer)| answer.take()) else {
             return;
         };
-        let (wanted, Some(answer)) = (wanted.clone(), answer.take()) else {
-            return;
-        };
-        self.lookup = None;
-        self.message = Some(match (answer, wanted) {
-            (Ok(Opened::Theme(found)), _) => {
-                // Someone who left the page still gets the theme they asked for.
-                return self.show_found(Added {
-                    theme: found.theme,
-                    code: Some(found.code),
-                    private: found.private,
-                });
-            }
-            (Ok(_), Wanted::Published(_)) => {
-                Message::Problem("That theme isn't public anymore.".to_owned())
-            }
-            (Ok(nothing), Wanted::Code(code)) => {
-                let text = nothing.problem(&code).unwrap_or_default();
-                if nothing == Opened::SignInEnded {
-                    self.sign_out();
-                }
-                match self.login {
-                    None if self.login_file.is_some() => Message::Locked(text, code),
-                    _ => Message::Problem(text),
-                }
-            }
-            (Err(error), _) => Message::Problem(error.to_string()),
-        });
+        let entered = self.lookup.take().map(|(entered, _)| entered);
+        if brought.ended {
+            self.sign_out();
+        }
+        let locked = brought.locked && self.login.is_none() && self.login_file.is_some();
+        // Someone who left the page still gets the themes they asked for.
+        self.show_brought(brought, false);
+        if locked && let Some(Message::Problem(text)) = self.message.take() {
+            self.message = Some(Message::Locked(text, entered.unwrap_or_default()));
+        }
     }
 
     /// Another window of this app may have signed in or out while this page wasn't open.
@@ -80,10 +57,10 @@ impl AppearancePanel {
 
     /// Offers to sign in, or shows the code to approve.
     pub(super) fn sign_in(&mut self, ui: &mut Ui, colors: &Colors) {
-        if let Some(Message::Locked(_, code)) = &self.message {
-            let code = code.clone();
+        if let Some(Message::Locked(_, entered)) = &self.message {
+            let entered = entered.clone();
             let why = "If it's one of your private themes, sign in to add it.";
-            self.offer(ui, colors, why, Some(code));
+            self.offer(ui, colors, why, Some(entered));
             return;
         }
         let Some(SigningIn { step, .. }) = &self.signing_in else {
@@ -121,22 +98,22 @@ impl AppearancePanel {
         }
     }
 
-    /// `code` is what to open afterwards.
-    pub(super) fn start_sign_in(&mut self, ctx: &egui::Context, code: Option<String>) {
+    /// `entered` is what to open afterwards.
+    pub(super) fn start_sign_in(&mut self, ctx: &egui::Context, entered: Option<String>) {
         let (server, app) = (self.server.clone(), self.app_name.clone());
         let step = Step::Starting(Waiting::start(ctx, move || SignIn::start(&server, &app)));
-        self.signing_in = Some(SigningIn { code, step });
+        self.signing_in = Some(SigningIn { entered, step });
         self.message = None;
     }
 
-    /// `code` is what to open afterwards.
-    fn offer(&mut self, ui: &mut Ui, colors: &Colors, why: &str, code: Option<String>) {
+    /// `entered` is what to open afterwards.
+    fn offer(&mut self, ui: &mut Ui, colors: &Colors, why: &str, entered: Option<String>) {
         step_box(ui, |ui| {
             look::line(ui, |ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let sign_in = look::primary(colors, icon::RIGHT, "Sign in");
                     if ui.add(sign_in).clicked() {
-                        self.start_sign_in(ui.ctx(), code.clone());
+                        self.start_sign_in(ui.ctx(), entered.clone());
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         ui.add(egui::Label::new(why).wrap());
@@ -186,7 +163,7 @@ impl AppearancePanel {
 
     /// Takes in what happened to a sign-in, and asks again when it's time.
     pub(super) fn finish_sign_in(&mut self, ui: &Ui) {
-        let Some(SigningIn { code, step }) = self.signing_in.take() else {
+        let Some(SigningIn { entered, step }) = self.signing_in.take() else {
             return;
         };
         let now = ui.input(|i| i.time);
@@ -225,8 +202,8 @@ impl AppearancePanel {
                 Some(Ok(Asked::Approved(login))) => {
                     self.login = Some(login);
                     self.saved = Saved::default();
-                    if let Some(code) = code {
-                        self.look_up(ui.ctx(), Wanted::Code(code));
+                    if let Some(entered) = entered {
+                        self.bring(ui, &entered);
                     }
                     return;
                 }
@@ -235,7 +212,7 @@ impl AppearancePanel {
                 }
             },
         };
-        self.signing_in = Some(SigningIn { code, step });
+        self.signing_in = Some(SigningIn { entered, step });
     }
 }
 

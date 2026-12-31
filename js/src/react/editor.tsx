@@ -123,7 +123,7 @@ export function Details({ editing: { draft, appearance } }: { editing: Editing }
         hint="It stays on this computer"
         accept={IMAGE_PALETTE_ACCEPT}
         disabled={busy}
-        onFile={(file) => void read(file)}
+        onFiles={([file]) => void read(file)}
         action={
           <>
             <Picture />

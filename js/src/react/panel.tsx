@@ -14,7 +14,7 @@ import {
   type Settings,
 } from "../core/settings";
 import { AccountButton, count, SignInStep, useAccount } from "./account";
-import { Browser, FilePicker, readFile, type Browsing } from "./browser";
+import { Browser, type Browsing } from "./browser";
 import { cardOf, Cards, type Actions, type Card } from "./cards";
 import { InlineEditor } from "./editor";
 import { Add, Create } from "./icons";
@@ -81,8 +81,7 @@ export function AppearancePanel({
   // Otherwise every theme is on the first page already.
   const hasMore = online || catalog.hasMore;
   const heading = useId(),
-    panel = useRef<HTMLDivElement>(null),
-    file = useRef<HTMLInputElement>(null);
+    panel = useRef<HTMLDivElement>(null);
   const inside = !!editing && !editing.popup;
   // Without a window around it, what was focused is gone when the page changes.
   const page = inside ? "edit" : browsing && !popup ? "browse" : "main",
@@ -199,17 +198,10 @@ export function AppearancePanel({
                         setBrowsing({ tab: "mine", importing: false });
                       }}
                       onExport={saveAll}
-                      onImport={() => file.current!.click()}
-                    />
-                    <FilePicker
-                      picker={file}
-                      label="Import themes"
-                      accept=".json,application/json"
-                      onFile={(chosen) =>
-                        void readFile(chosen).then(account.addAll, (error: Error) =>
-                          say({ text: error.message, problem: true }),
-                        )
-                      }
+                      onImport={() => {
+                        say(undefined);
+                        setBrowsing({ tab: "all", importing: true });
+                      }}
                     />
                   </div>
                 )}

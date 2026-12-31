@@ -345,8 +345,8 @@ mod linux {
             picture.save(&format!("{name}-all"));
             picture.choose("Import");
             picture.save(&format!("{name}-import"));
-            picture.fill("Theme code or link", "hello");
-            picture.choose("Import theme");
+            picture.fill("Theme codes or links", "hello");
+            picture.choose("Import");
             picture.save(&format!("{name}-import-wrong"));
             // Opening it again empties the field.
             picture.choose("Close");
@@ -356,8 +356,8 @@ mod linux {
                 let code = themespace_gpui::settings(cx).code("nord");
                 code.unwrap().to_owned()
             });
-            picture.fill("Theme code or link", &code);
-            picture.choose("Import theme");
+            picture.fill("Theme codes or links", &code);
+            picture.choose("Import");
             picture.save(&format!("{name}-found"));
             picture.choose("Try it");
             picture.save(&format!("{name}-trying"));
@@ -403,8 +403,8 @@ mod linux {
             picture.choose("Close");
             picture.choose("Add theme");
             picture.choose("Import");
-            picture.fill("Theme code or link", "kqmx-htzr");
-            picture.choose("Import theme");
+            picture.fill("Theme codes or links", "kqmx-htzr");
+            picture.choose("Import");
             picture.save(&format!("{name}-private"));
             picture.choose("Sign in");
             picture.save(&format!("{name}-signing-in"));

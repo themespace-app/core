@@ -1,20 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import {
-  lookUp,
-  lookUpPublished,
-  NoTheme,
-  signIn,
-  signOut,
-  type Code,
-  type Found,
-  type Login,
-} from "../core/online";
-import { readPasted } from "../core/link";
-import { add, choose, insertAll, type Added } from "../core/settings";
-import { showCode } from "../../../lib/codes";
+import { signIn, signOut, type Code, type Login } from "../core/online";
+import { bring, files, typed, type Item } from "../core/bring";
+import { add as addOne, insertAll, type Added } from "../core/settings";
 import { More, Right, User } from "./icons";
 import { Menu, type MenuItem } from "./menu";
-import { useSession, useStore } from "./provider";
+import { useSession, useStore, type Message } from "./provider";
 
 export type Online = {
   online: boolean;
@@ -23,7 +13,7 @@ export type Online = {
   appName?: string;
 };
 /** What to say when something is done, and whether that's the end of it. */
-type Outcome = { said?: string; closes?: boolean };
+type Outcome = { say?: Message; closes?: boolean };
 
 export const count = (themes: unknown[]) =>
   themes.length === 1 ? "1 theme" : `${themes.length} themes`;
@@ -36,8 +26,8 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
   const kept = useSyncExternalStore(store.subscribe, store.login, () => undefined);
   const login = online && kept?.server === here ? kept : undefined;
   const [busy, setBusy] = useState(false),
-    /** What a code or link turned out to be. */
-    [found, setFound] = useState<Added>(),
+    /** What was brought in, before someone decides. */
+    [found, setFound] = useState<Added[]>(),
     [signingIn, setSigningIn] = useState<{ shown?: Code; cancel: () => void }>();
   const leaving = useRef<AbortController>(null);
   useEffect(() => {
@@ -49,13 +39,17 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
     if (login) void signOut(login);
     store.setLogin(undefined);
   }
-  /** Keeps a theme and uses it. */
-  async function use(added: Added) {
-    // It may be one that ThemeSpace ships.
+  /** Keeps the only theme someone brought and uses it, or some of several without. */
+  async function add(added: Added[]): Promise<Outcome> {
+    // They may be ones that ThemeSpace ships.
     await store.catalog.load().catch(() => {});
-    const { settings, theme } = add(store.get(), added, store.catalog);
-    store.set(settings);
-    return `Now using ${theme.name}.`;
+    if (found!.length === 1) {
+      const { settings, theme } = addOne(store.get(), added[0], store.catalog);
+      store.set(settings);
+      return { say: { text: `Now using ${theme.name}.` }, closes: true };
+    }
+    store.set(insertAll(store.get(), added, store.catalog).settings);
+    return { say: { text: `Added ${count(added)}.` }, closes: true };
   }
   /** The app wears it, until someone keeps it. */
   function wear(added: Added): Outcome {
@@ -65,60 +59,47 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
     tryOut(added);
     return {};
   }
-  /** Shows what a code or link holds before the app wears it. */
-  function show({ theme, code, private: own }: Omit<Found, "code"> & { code?: string }): Outcome {
-    setFound({ theme, ...(code && { code }), ...(own && { private: true }) });
-    onFound();
-    return {};
-  }
-
   /** Does something that ends with a message, and says why when it can't. */
   async function work(task: () => Promise<Outcome>) {
     say(undefined);
     setBusy(true);
     try {
       // Someone who closed the window still gets the theme they asked for.
-      const { said, closes } = await task();
+      const { say: done, closes } = await task();
       if (closes) onDone();
-      if (said) say({ text: said });
+      if (done) say(done);
     } catch (error) {
-      const text = (error as Error).message;
-      if (!(error instanceof NoTheme)) say({ text, problem: true });
-      else {
-        if (error.ended) leave();
-        // Someone signed in has had their own themes looked through.
-        say({ text, problem: true, ...(!store.login() && { locked: error.code }) });
-      }
+      say({ text: (error as Error).message, problem: true });
     }
     setBusy(false);
   }
 
-  async function read(entered: string, addOnly = false): Promise<Outcome> {
-    // Offline, the page asks for nothing else.
-    if (!online && !/^[\s\ufeff]*[[{]/.test(entered)) throw new Error("That isn't a theme's JSON.");
-    const pasted = readPasted(entered);
-    if ("theme" in pasted) {
-      if (addOnly) return { said: await use(pasted), closes: true };
+  /**
+   * Shows what was brought in before anything is kept. `known` is one theme that says
+   * itself what it is, which the app wears at once. `entered` is what to open again
+   * after signing in.
+   */
+  async function open(items: Item[], known: boolean, entered?: string, by = login): Promise<Outcome> {
+    const { themes, problem, locked, ended } = await bring(items, store.catalog, server, by);
+    if (ended) leave();
+    if (known && themes.length === 1 && !problem) {
       // It may be one that ThemeSpace ships.
       await store.catalog.load().catch(() => {});
-      return /^\s*\{/.test(entered) ? wear(pasted) : show(pasted);
+      return wear(themes[0]);
     }
-    if ("themes" in pasted) {
-      if (!pasted.themes.length) throw new Error("This file has no themes.");
-      await store.catalog.load().catch(() => {});
-      const { settings, themes } = insertAll(store.get(), pasted.themes, store.catalog);
-      store.set(settings);
-      const said = `Added ${themes.length === 1 ? themes[0].name : count(themes)}.`;
-      return { said, closes: true };
+    if (themes.length) {
+      setFound(themes);
+      onFound();
     }
-    if ("published" in pasted) return show(await lookUpPublished(pasted.published, server));
-    const theme = await store.catalog.byCode(pasted.code);
-    if (theme) return show({ theme, code: pasted.code });
-    return show(await lookUp(pasted.code, server, login));
+    // Someone signed in has had their own themes looked through.
+    const again = locked && !store.login() ? { locked: entered } : {};
+    return problem ? { say: { text: problem, problem: true, ...again } } : {};
   }
+  const enterText = (entered: string, by?: Login) =>
+    work(() => open(typed(entered, online), /^[\s\ufeff]*[[{]/.test(entered), entered, by ?? login));
 
-  /** Asks for a code to approve, opens the browser at it, then opens `code`, if there's one. */
-  async function enter(code?: string) {
+  /** Asks for a code to approve, opens the browser at it, then opens `entered`, if there is any. */
+  async function enter(entered?: string) {
     const stop = new AbortController(),
       signal = AbortSignal.any([stop.signal, leaving.current!.signal]);
     const cancel = () => stop.abort();
@@ -136,7 +117,7 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
       );
       if (login) void signOut(login);
       store.setLogin(next);
-      if (code) void work(async () => show(await lookUp(code, server, next)));
+      if (entered) void enterText(entered, next);
     } catch (error) {
       if (!signal.aborted) say({ text: (error as Error).message, problem: true });
     }
@@ -151,14 +132,14 @@ export function useAccount({ online, server, openPage, appName }: Online, onDone
     openPage,
     leave,
     enter,
-    /** Adds what someone typed, pasted or chose. */
-    bring: (entered: string) => work(() => read(entered)),
-    /** Adds a file's themes, without trying one first. */
-    addAll: (entered: string) => work(() => read(entered, true)),
+    /** Opens what someone typed or pasted. */
+    bring: (entered: string) => enterText(entered),
+    bringFiles: (chosen: File[]) => work(async () => open(await files(chosen), true)),
     found,
     forget: () => setFound(undefined),
-    tryFound: () => void work(async () => wear(found!)),
-    addFound: () => void work(async () => ({ said: await use(found!), closes: true })),
+    tryFound: () => void work(async () => wear(found![0])),
+    /** Keeps these of what was found. */
+    addFound: (chosen: Added[]) => void work(() => add(chosen)),
     /** Their sign-in turned out to have ended. */
     ended() {
       leave();
@@ -243,12 +224,12 @@ export function SignInStep({ account }: { account: Account }) {
   const { message } = useSession(),
     { signingIn } = account;
   if (message?.locked) {
-    const code = message.locked;
+    const entered = message.locked;
     return (
       <Offer
         why="If it's one of your private themes, sign in to add it."
         action="Sign in"
-        onClick={() => void account.enter(code)}
+        onClick={() => void account.enter(entered)}
       />
     );
   }

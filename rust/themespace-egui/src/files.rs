@@ -26,7 +26,52 @@ pub(crate) fn pick<T: Send + 'static>(
     })
 }
 
-/// The same for a file dropped on the app.
+/// What a file is called, and what's in it.
+pub(crate) type Named<T> = (String, Result<T, Error>);
+
+/// The same for any number of files. One that can't be read is among them.
+pub(crate) fn pick_many<T: Send + 'static>(
+    ctx: &Context,
+    name: &str,
+    endings: &[&str],
+    read: fn(&[u8]) -> Result<T, Error>,
+) -> Waiting<Vec<Named<T>>> {
+    let window = rfd::AsyncFileDialog::new()
+        .add_filter(name, endings)
+        .pick_files();
+    Waiting::on(ctx, async move {
+        let mut files = Vec::new();
+        for file in window.await.unwrap_or_default() {
+            files.push((file.file_name(), read(&file.read().await)));
+        }
+        Ok(files)
+    })
+}
+
+/// Any number of files dropped on the app.
+pub(crate) fn dropped_many<T: Send + 'static>(
+    ctx: &Context,
+    files: Vec<egui::DroppedFileHandle>,
+    read: fn(&[u8]) -> Result<T, Error>,
+) -> Waiting<Vec<Named<T>>> {
+    let named = move |file: &egui::DroppedFileHandle, bytes: Result<Vec<u8>, String>| {
+        let name = file.path().file_name().unwrap_or_default();
+        let text = bytes.map_err(Error).and_then(|bytes| read(&bytes));
+        (name.to_string_lossy().into_owned(), text)
+    };
+    #[cfg(target_family = "wasm")]
+    return Waiting::on(ctx, async move {
+        let mut read = Vec::new();
+        for file in &files {
+            read.push(named(file, file.bytes_async().await));
+        }
+        Ok(read)
+    });
+    #[cfg(not(target_family = "wasm"))]
+    Waiting::ready(ctx, Ok(files.iter().map(|f| named(f, f.bytes())).collect()))
+}
+
+/// One file dropped on the app.
 pub(crate) fn dropped<T: Send + 'static>(
     ctx: &Context,
     file: egui::DroppedFileHandle,

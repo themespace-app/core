@@ -31,10 +31,10 @@ fn panel(window: &mut Window, cx: &mut App) -> Entity<AppearancePanel> {
 ```
 
 The panel shows the catalogue's first six themes and the ones someone added or is
-using. "Add theme" opens the rest, and "Import" there takes a theme's code or link,
-a file or pasted JSON. The app wears one from JSON at once, and a code or link shows
-the theme first; either way nothing is saved until someone presses **Keep** or
-**Add**. "Create theme" starts from the theme in use or an image, and
+using. "Add theme" opens the rest, and "Import" there takes themes' codes or links,
+files or pasted JSON. The app wears one from JSON at once, a code or link shows the
+theme first, and several show as a list to tick. Nothing is saved until someone presses
+**Keep** or **Add**. "Create theme" starts from the theme in use or an image, and
 the whole app wears the new theme until it's saved or cancelled.
 
 The browser has the same tabs as every list of ThemeSpace themes: All, Favorites,
@@ -102,7 +102,7 @@ or dropped on the panel. The `files` feature adds making a theme from an image,
 which stays on the computer.
 
 The account button beside "Add theme" exports every theme someone made or added to
-one file, in the same format as `themespace catalog`, and imports such a file again.
+one file, in the same format as `themespace catalog`, and opens the same page to import such a file again.
 That works offline too. Online, it's also where they sign in.
 
 The code of a private theme opens once its owner signs in to ThemeSpace in their

@@ -357,6 +357,58 @@
   height: 72px;
   border-radius: 50%;
 }
+/* Several themes someone brought, each with a box to tick */
+.tsp-several {
+  overflow: hidden;
+  border: 1px solid var(--ts-border);
+  border-radius: var(--tsp-round);
+  background: color-mix(in srgb, var(--ts-elevated) 35%, transparent);
+}
+.tsp-pick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+.tsp-pick:hover {
+  background: var(--ts-hover);
+}
+.tsp-pick + .tsp-pick {
+  border-top: 1px solid var(--ts-border);
+}
+.tsp-pick > input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ts-accent-fill);
+}
+.tsp-pick > .tsp-circles {
+  flex: none;
+  justify-content: start;
+  width: 62px;
+  gap: 6px;
+}
+.tsp-pick .tsp-picture {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.tsp-pick > .tsp-name {
+  display: grid;
+  line-height: 1.35;
+}
+.tsp-pick > .tsp-name > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tsp-pick > .tsp-name > span {
+  color: var(--ts-muted);
+  font-size: 0.86em;
+}
 .tsp-root .tsp-star {
   position: absolute;
   top: 5px;

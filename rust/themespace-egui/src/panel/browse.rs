@@ -77,12 +77,12 @@ impl AppearancePanel {
                 if back.clicked() {
                     close = !importing || !self.has_more();
                     browser.import = None;
-                    browser.found = None;
+                    browser.found.clear();
                     self.message = None;
                 }
             }
             let title = match importing {
-                true => "Import a theme",
+                true => "Import themes",
                 false => "Add a theme",
             };
             let size = TextStyle::Body.resolve(ui.style()).size * 1.3;
@@ -104,11 +104,16 @@ impl AppearancePanel {
         let Some(browser) = &mut self.browser else {
             return;
         };
-        if browser.found.is_some() {
-            return self.found(ui, settings, colors);
+        match browser.found.len() {
+            0 => {}
+            1 => return self.found(ui, settings, colors),
+            _ => {
+                let height = left(ui);
+                return self.several(ui, settings, colors, height);
+            }
         }
         if let Some(import) = browser.import.take() {
-            return self.import(ui, settings, colors, import, left(ui));
+            return self.import(ui, colors, import, left(ui));
         }
         let mut browser = std::mem::take(browser);
         look::line(ui, |ui| {

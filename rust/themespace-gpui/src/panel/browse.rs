@@ -65,9 +65,13 @@ impl AppearancePanel {
         let browser = self.browser.as_mut()?;
         let importing = browser.importing;
         // The field that had the keyboard is gone when the page changes.
-        let page = Some((importing, browser.found.is_some()));
+        let page = Some((importing, browser.found.len()));
         if std::mem::replace(&mut browser.focused, page) != page {
-            window.focus(&self.browser_focus, cx);
+            let start = match browser.found.len() {
+                1 => &self.try_focus,
+                _ => &self.browser_focus,
+            };
+            window.focus(start, cx);
         }
         let screen = window.viewport_size();
         let width = (screen.width - px(40.)).min(px(780.));
@@ -131,7 +135,7 @@ impl AppearancePanel {
                 |this, _, _, cx| {
                     if let Some(browser) = &mut this.browser {
                         browser.importing = false;
-                        browser.found = None;
+                        browser.found.clear();
                     }
                     this.message = None;
                     cx.notify();
@@ -139,7 +143,7 @@ impl AppearancePanel {
             ))
         });
         let title = match importing {
-            true => "Import a theme",
+            true => "Import themes",
             false => "Add a theme",
         };
         let header = h_flex()
@@ -158,8 +162,10 @@ impl AppearancePanel {
                     .on_click(cx.listener(|this, _, _, cx| this.close_browser(cx))),
             );
         let page = v_flex().size_full().min_h_0().gap_2().child(header);
-        if let Some(found) = browser.found.clone() {
-            return page.child(self.found(found, cx));
+        match &browser.found[..] {
+            [] => {}
+            [one] => return page.child(self.found(one.clone(), cx)),
+            _ => return page.child(self.several(cx)),
         }
         if importing {
             return page.child(self.import(window, cx));
