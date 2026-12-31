@@ -48,11 +48,11 @@ export function HubRow({ openPage }: { openPage: (address: string) => void }) {
             <strong>{clash.name}</strong>
             <span className="tsp-quiet">Changed here and in another app. Only one is kept.</span>
           </div>
-          <button type="button" className="tsp-button" onClick={() => void hub.settle(clash.id, true)}>
-            Keep this app's
-          </button>
           <button type="button" className="tsp-button" onClick={() => void hub.settle(clash.id, false)}>
             Use the other app's
+          </button>
+          <button type="button" className="tsp-button" onClick={() => void hub.settle(clash.id, true)}>
+            Keep this app's
           </button>
         </div>
       ))}
