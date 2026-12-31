@@ -17,6 +17,7 @@ import { AccountButton, count, SignInStep, useAccount } from "./account";
 import { Browser, type Browsing } from "./browser";
 import { cardOf, Cards, type Actions, type Card } from "./cards";
 import { InlineEditor } from "./editor";
+import { HubRow } from "./hub";
 import { Add, Create } from "./icons";
 import { Modes, Sliders } from "./main";
 import { useBeforePaint, useSession, useStore, useThemeSpace } from "./provider";
@@ -217,6 +218,7 @@ export function AppearancePanel({
             </section>
           )}
           {sliders && <Sliders onChange={update} />}
+          {themes && library && <HubRow openPage={openPage} />}
         </>
       )}
       {browsing && !inside && (

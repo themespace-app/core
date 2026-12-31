@@ -69,9 +69,8 @@ impl Link {
     pub fn hear(&mut self, settings: &mut Settings) -> Option<String> {
         if !settings.is_shared() {
             if !settings.apart && self.starts {
-                // Once is enough. Nobody asked for this, so nobody has to know that it didn't work.
-                self.starts = false;
-                let _ = self.hub.share(settings);
+                // Failing once is enough, and nobody asked for this, so nobody has to know.
+                self.starts = self.hub.share(settings).is_ok();
                 self.synced = Some(settings.clone());
             }
             return None;
@@ -220,10 +219,11 @@ impl Hub {
         true
     }
 
-    /// Changes whenever [`has_news`](Self::has_news) would, or a change that waits does.
+    /// Changes whenever [`has_news`](Self::has_news) would, a change that waits does, or
+    /// the hub comes to this computer.
     fn mark(&self) -> String {
-        let mut mark = String::new();
-        let _ = write!(mark, "{:?} {:?}", self.look(), self.waiting_mark());
+        let (mut mark, here) = (String::new(), self.folder.join(PROGRAM).is_file());
+        let _ = write!(mark, "{:?} {:?} {here}", self.look(), self.waiting_mark());
         mark
     }
 }
@@ -336,6 +336,8 @@ mod tests {
         let mut mine = write(&Settings::default());
         let look = |link: &mut Link| link.answer(r#"{"do":"look"}"#);
         let quiet = look(&mut a);
+        // A page that's opened again before it saved anything starts over.
+        ask(&mut a, &mut mine.clone(), json!({ "do": "hear" }));
         let told = ask(&mut a, &mut mine, json!({ "do": "hear" }));
         assert_eq!(
             (&told["on"], &told["problem"]),

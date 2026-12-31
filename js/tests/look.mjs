@@ -563,6 +563,38 @@ try {
     await button("Keep").click();
     await says("Now using Lantern.");
 
+    // ---- The hub, which this page can't reach. One is made up for a page that can.
+    assert.equal(await page.getByText("ThemeSpace Hub").count(), 0);
+    const inApp = await context.newPage();
+    await context.route("https://themespace.app/**", (route) => route.fulfill({ body: "" }));
+    await inApp.addInitScript(() => {
+      window.themespaceHub = async (request) => {
+        const { do: what, on } = JSON.parse(request);
+        const hub = (window.madeUp ??= { mark: "1", on: true, hasHub: true, text: "Your themes, in all your apps", clashes: [{ id: "rose", name: "Rose" }] });
+        if (what === "open") return JSON.stringify({ opened: false });
+        if (what === "turn") Object.assign(hub, { on, text: "Off. This app keeps to its own themes.", clashes: [] });
+        if (what === "settle") hub.clashes = [];
+        return JSON.stringify({ settings: null, waiting: null, problem: null, ...hub });
+      };
+    });
+    await inApp.goto(address);
+    await inApp.getByRole("button", { name: "Appearance", exact: true }).click();
+    const hubRow = inApp.getByRole("region", { name: "ThemeSpace Hub" }),
+      on = hubRow.getByRole("switch", { name: "ThemeSpace Hub" });
+    await hubRow.scrollIntoViewIfNeeded();
+    assert.ok(await on.isChecked());
+    await inApp.screenshot({ path: `${folder}/${scheme}-${width}-hub-clash.png` });
+    await hubRow.getByRole("button", { name: "Keep this app's" }).click();
+    await hubRow.getByText("Rose").waitFor({ state: "detached" });
+    const [hubPage] = await Promise.all([context.waitForEvent("page"), hubRow.getByRole("button", { name: "Open hub" }).click()]);
+    assert.equal(hubPage.url(), "https://themespace.app/hub");
+    await hubPage.close();
+    await inApp.screenshot({ path: `${folder}/${scheme}-${width}-hub.png` });
+    await on.click();
+    await hubRow.getByText("Off. This app keeps to its own themes.").waitFor();
+    assert.ok(!(await on.isChecked()));
+    await inApp.close();
+
     // ---- Someone signs in, the same on a website as in a desktop app.
     await button("Remove Secret").click();
     await item("Remove theme").click();

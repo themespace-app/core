@@ -511,7 +511,8 @@
 }
 
 /* Interface */
-.tsp-interface {
+.tsp-interface,
+.tsp-hub {
   overflow: hidden;
   border: 1px solid var(--ts-border);
   border-radius: var(--tsp-round);
@@ -543,6 +544,29 @@
 }
 .tsp-interface[open] > summary > .tsp-icon {
   rotate: 90deg;
+}
+.tsp-hub > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px 16px;
+}
+.tsp-hub > div + div {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--ts-border);
+}
+.tsp-hub > div > :first-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.tsp-hub > div + div > :first-child {
+  flex-basis: 200px;
+}
+.tsp-hub .tsp-button {
+  flex: none;
 }
 .tsp-slider {
   display: grid;

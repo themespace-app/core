@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { Appearance } from "../../../lib/theme";
 import type { Draft } from "../core/draft";
+import type { HubStatus } from "../core/hub";
 import { nearest, type Added, type Settings } from "../core/settings";
 import { createThemeStore, type StoreOptions, type ThemeStore } from "../core/store";
 import { FloatingEditor } from "./floating";
@@ -84,6 +85,10 @@ export function StoreProvider({ store, children }: { store: ThemeStore; children
     },
     [store],
   );
+  const problem = useHub(store)?.problem;
+  useEffect(() => {
+    if (problem) say({ text: problem.text, problem: true });
+  }, [problem]);
   const change = useCallback<Session["change"]>(
     (edit) => setEditing((old) => old && { ...old, ...edit(old) }),
     [],
@@ -103,6 +108,10 @@ export function StoreProvider({ store, children }: { store: ThemeStore; children
     </Store.Provider>
   );
 }
+
+/** How things stand with the hub, where there is one. */
+export const useHub = (store: ThemeStore): HubStatus | undefined =>
+  useSyncExternalStore(store.subscribe, store.hub.status, () => undefined);
 
 const missing = () =>
   new Error("Put <ThemeSpaceProvider> around the part of the app that uses ThemeSpace.");

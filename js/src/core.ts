@@ -28,6 +28,7 @@ export {
   type Role,
   type Shade,
 } from "./core/draft";
+export type { HubStatus } from "./core/hub";
 export { readPasted, themeLink, uploadLink, type Pasted } from "./core/link";
 export {
   defaultServer,
