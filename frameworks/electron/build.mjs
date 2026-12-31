@@ -1,6 +1,6 @@
 /** Builds the native part for this computer, and puts it where `index.js` looks. */
 import { execFileSync } from "node:child_process";
-import { copyFileSync } from "node:fs";
+import { copyFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 copyFileSync(join(import.meta.dirname, "../../js/THIRD_PARTY_NOTICES.md"), join(import.meta.dirname, "THIRD_PARTY_NOTICES.md"));
@@ -20,4 +20,7 @@ const built = said
   .filter(Boolean)
   .map((line) => JSON.parse(line))
   .findLast(({ target, filenames }) => target?.name === "themespace_electron" && filenames);
-copyFileSync(built.filenames.find((file) => file.endsWith(".so")), join(folder, `linux-${process.arch}.node`));
+const to = join(folder, `linux-${process.arch}.node`);
+// An app that runs has the old one open, and writing into that would crash it.
+rmSync(to, { force: true });
+copyFileSync(built.filenames.find((file) => file.endsWith(".so")), to);
