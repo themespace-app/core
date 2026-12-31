@@ -7,7 +7,7 @@ computer, and the hub itself doesn't have to be there.
 
 Not on npm yet. Build it here with `npm run build`, which needs Rust.
 
-In the main process, before you open a window:
+At the top of the main process, before the app is ready:
 
 ```js
 import { connect } from "@themespace/electron";

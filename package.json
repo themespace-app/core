@@ -10,6 +10,7 @@
     "check": "npm run typecheck && npm test",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
+    "originals": "tsx scripts/originals.ts",
     "catalog": "tsx scripts/catalog.ts",
     "fonts": "node scripts/build-fonts.mjs",
     "plugin": "tsx scripts/plugin.ts",

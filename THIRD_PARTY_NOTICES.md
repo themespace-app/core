@@ -14,3 +14,10 @@ conversion and may move a text colour so it stays readable. Each theme keeps its
 author. The MIT license is in `data/catalog-LICENSE`.
 
 Source: https://github.com/tinted-theming/schemes
+
+Where a scheme differs from the theme it copies, `data/originals.json` has the theme's own
+colour, mostly its text. `scripts/originals.ts` finds them in iTerm2-Color-Schemes, commit
+`76947939522a9f595f907b032e9afc0f9ccdd3d1`, MIT, in `data/originals-LICENSE`. A few were
+checked by hand against the theme's own project and are listed in that script.
+
+Source: https://github.com/mbadolato/iTerm2-Color-Schemes

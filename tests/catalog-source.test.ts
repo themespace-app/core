@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import catalog from "../data/catalog.json";
+import { catalogFrom } from "../lib/catalog-source";
+import { contrast } from "../lib/theme";
+
+/** A dark scheme with the text and panel some converted terminal schemes have. */
+const scheme = (text: string, panel: string) => ({
+  slug: "fog",
+  name: "Fog",
+  author: "Ada",
+  variant: "dark" as const,
+  palette: Object.fromEntries(
+    [
+      "1e1e3f",
+      panel,
+      "303050",
+      "505070",
+      "9090a0",
+      text,
+      "e0e0e0",
+      "ffc800",
+      "ff5555",
+      "ffaa55",
+      "ffee55",
+      "55ff55",
+      "55ffff",
+      "5555ff",
+      "ff55ff",
+      "aa5500",
+    ].map((color, i) => [`base0${i.toString(16).toUpperCase()}`, color]),
+  ),
+});
+const dark = (...of: Parameters<typeof catalogFrom>) =>
+  catalogFrom(...of).themes[0].modes.dark!;
+
+test("text that's too faint becomes a lighter shade of itself, not another color", () => {
+  const { foreground, background } = dark([scheme("695d47", "2a2a4a")]);
+  assert.ok(contrast(foreground, background) >= 4.5);
+  const [r, g, b] = [1, 3, 5].map((i) =>
+    parseInt(foreground.slice(i, i + 2), 16),
+  );
+  assert.ok(r > g && g > b && r - b < 40, foreground);
+});
+
+test("a terminal's green isn't used as a panel", () => {
+  const { surface, background } = dark([scheme("e0e0e0", "43d426")]);
+  assert.ok(contrast(surface, background) < 1.5, surface);
+  assert.equal(dark([scheme("e0e0e0", "2a2a4a")]).surface, "#2a2a4a");
+});
+
+test("a theme has its own text color where the scheme has it wrong", () => {
+  const found = dark([scheme("a8a8a8", "2a2a4a")], {
+    fog: { base05: "#00ff00" },
+  });
+  assert.equal(found.foreground, "#00ff00");
+});
+
+test("the themes people know have their own colors", () => {
+  const of = (id: string) => catalog.find((theme) => theme.id === id)!.modes;
+  assert.equal(of("homebrew").dark!.foreground, "#00ff00");
+  assert.equal(of("cobalt2").dark!.foreground, "#ffffff");
+  assert.equal(of("tokyo-night-moon").dark!.foreground, "#c8d3f5");
+  assert.equal(of("github-dark-dimmed").dark!.background, "#212830");
+  assert.equal(of("horizon-terminal").dark!.foreground, "#d5d8da");
+  const { background, surface, accent } = of("material").dark!;
+  assert.deepEqual(
+    [background, surface, accent],
+    ["#263238", "#2e3c43", "#82aaff"],
+  );
+});

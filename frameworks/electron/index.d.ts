@@ -12,5 +12,5 @@ export type ConnectOptions = {
    */
   exactColors?: boolean;
 };
-/** Connects the panel to the person's other apps. Call it in the main process, before a window opens. */
+/** Connects the panel to the person's other apps. Call it in the main process, before the app is ready. */
 export function connect(options?: ConnectOptions): void;
