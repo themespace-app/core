@@ -19,13 +19,22 @@ export type Palette = Record<BaseRole, string> & {
 export const fontRoles = ["body", "heading", "ui", "mono"] as const;
 export type FontRole = (typeof fontRoles)[number];
 export type FontFamilies = Partial<Record<FontRole, string>>;
+/** What a theme can say its license is. The Rust crate has the same ones. */
+export const licenses = [
+  "CC0-1.0",
+  "MIT",
+  "Apache-2.0",
+  "All rights reserved",
+  "Unspecified",
+] as const;
+
 export interface Theme {
   schemaVersion: 1;
   id: string;
   name: string;
   description: string;
   author: string;
-  license: "CC0-1.0" | "MIT" | "All rights reserved" | "Unspecified";
+  license: (typeof licenses)[number];
   defaultAppearance: Appearance;
   modes: Partial<Record<Appearance, Palette>>;
   /** Only families the theme really has; a color theme has none. */
@@ -406,14 +415,8 @@ export function parseTheme(value: unknown): Theme {
     throw new Error("Invalid export targets.");
   // Older themes kept the base size with the families.
   const size = number(style.size ?? fonts.size ?? 14, 11, 22, "font size");
-  const license = t.license;
-  if (
-    license !== "CC0-1.0" &&
-    license !== "MIT" &&
-    license !== "All rights reserved" &&
-    license !== "Unspecified"
-  )
-    throw new Error("Choose a valid license.");
+  const license = licenses.find((known) => known === t.license);
+  if (!license) throw new Error("Choose a valid license.");
   const theme: Theme = {
     schemaVersion: 1,
     id: slugify(string(t.id, 80, "theme ID")),

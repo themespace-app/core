@@ -1,3 +1,4 @@
+import sources from "../data/collections.json";
 import {
   contrast,
   mix,
@@ -195,6 +196,10 @@ function freePalette(
     background,
     foreground,
   );
+  // Tailwind's, which the projects without these are made for.
+  const worked = (own: string | undefined, dark: string, light: string) =>
+    own ??
+    readable(appearance === "dark" ? dark : light, background, foreground);
   return {
     background,
     surface: panel(
@@ -206,8 +211,8 @@ function freePalette(
     accent,
     foreground,
     muted: quiet,
-    success,
-    warning,
+    success: worked(success, "#4ade80", "#16a34a"),
+    warning: worked(warning, "#fbbf24", "#d97706"),
     error,
     overrides: {
       ...overrides,
@@ -217,6 +222,9 @@ function freePalette(
     },
   };
 }
+
+const licenseOf = (from: string) =>
+  sources.find(({ name }) => name === from)!.license as Theme["license"];
 
 export function freeThemes(all: FreeTheme[]) {
   const left: string[] = [];
@@ -238,7 +246,7 @@ export function freeThemes(all: FreeTheme[]) {
       name,
       description: `${name}, from the ${from} collection.`,
       author,
-      license: "MIT",
+      license: licenseOf(from),
       defaultAppearance: modes.dark ? "dark" : "light",
       modes,
       fonts: {},

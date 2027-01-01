@@ -24,7 +24,7 @@ Source: https://github.com/mbadolato/iTerm2-Color-Schemes
 
 ## Other free themes
 
-`data/free-themes.json` holds 176 themes from the other projects in `data/collections.json`,
-read from their own files at the commits listed there. All are MIT, with the full texts in
+`data/free-themes.json` holds 215 themes from the other projects in `data/collections.json`,
+read from their own files at the commits listed there. Each is MIT or Apache 2.0, with the full texts in
 `data/free-themes-LICENSES`. `scripts/catalog.ts` adds them to `data/catalog.json`, and may
 move text, quiet text and panel colors so they stay readable.
