@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { generateTarget } from "../lib/exporters";
 import { mix, readableOn, resolve, rgb, slugify } from "../lib/theme";
 import { ownTemplates } from "../lib/own-templates";
-import { pluginApps, pluginFiles, shippedThemes } from "../lib/plugin-files";
+import { pluginApps, pluginFiles, pluginThemes, shippedThemes } from "../lib/plugin-files";
 
 type Carried = { colors: string[]; themes: { id: string; light?: string; dark?: string }[] };
 
@@ -85,5 +85,24 @@ test("every plugin's file is the app's own once it's filled", () => {
         const [ours, them] = [made, theirs].map((text) => alike(text, theme, `${slugify(theme.name)}-${mode}`));
         assert.deepEqual(ours, them, `${app} ${theme.id} ${mode}`);
       }
+  }
+});
+
+test("themes a plugin finds online come as its own do, and a name can't make a row", () => {
+  const [nord, other] = [{ ...shippedThemes().find((t) => t.id === "nord")!, id: "K7M2QX9A" }, shippedThemes()[3]];
+  for (const app of pluginApps) {
+    const table = pluginThemes(app, [{ ...nord, name: "A\tb\nc\u2028d" }, other]);
+    if (app === "neovim") {
+      const { colors, themes } = JSON.parse(table);
+      assert.deepEqual([themes.length, themes[0].id, themes[0].dark.length], [2, "K7M2QX9A", colors.length * 6]);
+      continue;
+    }
+    const all = Object.entries(pluginFiles(app)).find(([path]) => path.endsWith("themes.tsv"))![1].split("\n");
+    const [names, first, second, end] = table.split("\n");
+    assert.equal(names, all[0], app);
+    assert.equal(end, "", app);
+    assert.ok(all.includes(second), app);
+    const own = all.find((row) => row.startsWith("nord\t"))!.split("\t").slice(2);
+    assert.deepEqual(first.split("\t"), ["K7M2QX9A", "A b c d", ...own], app);
   }
 });

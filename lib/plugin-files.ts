@@ -70,7 +70,8 @@ export function themesTable(places: readonly Place[], hasRadius = false, themes 
   const rows = themes.map((theme) =>
     [
       theme.id,
-      theme.name,
+      // A tab or a new line would be another column or theme.
+      theme.name.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " "),
       half(theme, "light"),
       half(theme, "dark"),
       ...(hasRadius ? [theme.style.radius] : []),
@@ -84,7 +85,7 @@ export function themesTable(places: readonly Place[], hasRadius = false, themes 
  * place is `{{accent}}`, six letters without the `#`, or `{{light.accent}}` in a file that
  * has both halves. `|words` after it means three numbers, and `{{mode}}` is light or dark.
  */
-function carried(texts: Files, table = "themes.tsv"): Files {
+function carried(texts: Files, themes?: Theme[], table = "themes.tsv"): Files {
   const places = new Map<string, Place>(
     listed.map((name) => [name, { name, of: (colors) => colors[name] }]),
   );
@@ -126,7 +127,7 @@ function carried(texts: Files, table = "themes.tsv"): Files {
       .replaceAll(/\{\{slug\}\}(-dark)?/g, "themespace");
     return [path, plain];
   });
-  return { ...Object.fromEntries(files), [table]: themesTable([...places.values()], files.some(([, text]) => text.includes("{{radius"))) };
+  return { ...Object.fromEntries(files), [table]: themesTable([...places.values()], files.some(([, text]) => text.includes("{{radius")), themes) };
 }
 /** One of an app's files, for one half or both. */
 const fileOf = (app: string, half: "system" | "dark", at = 0): string => {
@@ -135,8 +136,8 @@ const fileOf = (app: string, half: "system" | "dark", at = 0): string => {
   return template(app, half === "dark" ? ["dark"] : ["light", "dark"])[at][1];
 };
 
-const apps: Record<string, () => Files> = {
-  neovim() {
+const apps: Record<string, (themes?: Theme[]) => Files> = {
+  neovim(themes) {
     const [[, text]] = template("neovim", ["dark"]);
     // The plugin says what it's called, and Neovim whether it's light or dark.
     const lines = text
@@ -145,26 +146,30 @@ const apps: Record<string, () => Files> = {
       .map((line) => `  ${line.replace(/"\{\{dark\.(\w+)\}\}"/g, "c.$1")}\n`);
     return {
       "lua/themespace/highlights.lua": `-- Written by ThemeSpace's core. See core.txt.\nreturn function(c)\n${lines.join("")}end\n`,
-      "lua/themespace/themes.json": themesFile([...new Set([...listed, ...asked(text)])]),
+      "lua/themespace/themes.json": themesFile([...new Set([...listed, ...asked(text)])], themes),
     };
   },
-  claude: () => carried({ "theme.json": fileOf("claude", "dark") }),
-  kitty: () => carried({ "theme.conf": fileOf("kitty", "dark") }),
-  lazygit: () => carried({ "theme.yml": fileOf("lazygit", "dark") }),
-  micro: () => carried({ "theme.micro": fileOf("micro", "dark") }),
-  obsidian: () => carried({ "theme.css": fileOf("obsidian", "system", 1) }),
-  opencode: () => carried({ "theme.json": fileOf("opencode", "system") }),
-  rofi: () => carried({ "theme.rasi": fileOf("rofi", "dark") }),
-  sublime: () => carried({ "theme.sublime-color-scheme": fileOf("sublime", "dark") }),
-  tmux: () => carried({ "theme.conf": fileOf("tmux", "dark") }),
-  vim: () => carried({ "theme.vim": fileOf("vim", "system") }),
-  wezterm: () => carried({ "theme.toml": fileOf("wezterm", "dark") }),
-  yazi: () => carried({ "assets/flavor.toml": fileOf("yazi", "dark"), "assets/tmtheme.xml": fileOf("bat", "dark") }, "assets/themes.tsv"),
-  zellij: () => carried({ "theme.kdl": fileOf("zellij", "dark") }),
+  claude: (themes) => carried({ "theme.json": fileOf("claude", "dark") }, themes),
+  kitty: (themes) => carried({ "theme.conf": fileOf("kitty", "dark") }, themes),
+  lazygit: (themes) => carried({ "theme.yml": fileOf("lazygit", "dark") }, themes),
+  micro: (themes) => carried({ "theme.micro": fileOf("micro", "dark") }, themes),
+  obsidian: (themes) => carried({ "theme.css": fileOf("obsidian", "system", 1) }, themes),
+  opencode: (themes) => carried({ "theme.json": fileOf("opencode", "system") }, themes),
+  rofi: (themes) => carried({ "theme.rasi": fileOf("rofi", "dark") }, themes),
+  sublime: (themes) => carried({ "theme.sublime-color-scheme": fileOf("sublime", "dark") }, themes),
+  tmux: (themes) => carried({ "theme.conf": fileOf("tmux", "dark") }, themes),
+  vim: (themes) => carried({ "theme.vim": fileOf("vim", "system") }, themes),
+  wezterm: (themes) => carried({ "theme.toml": fileOf("wezterm", "dark") }, themes),
+  yazi: (themes) => carried({ "assets/flavor.toml": fileOf("yazi", "dark"), "assets/tmtheme.xml": fileOf("bat", "dark") }, themes, "assets/themes.tsv"),
+  zellij: (themes) => carried({ "theme.kdl": fileOf("zellij", "dark") }, themes),
 };
 
 export const pluginApps = Object.keys(apps);
-export function pluginFiles(app: string): Files {
+/** An app's plugin, with every theme ThemeSpace ships or with these. */
+export function pluginFiles(app: string, themes?: Theme[]): Files {
   if (!Object.hasOwn(apps, app)) throw new Error(`There's no plugin for ${app}. There is for ${pluginApps.join(", ")}.`);
-  return apps[app]();
+  return apps[app](themes);
 }
+/** Only its file of themes, to send a plugin the ones it doesn't carry. */
+export const pluginThemes = (app: string, themes: Theme[]): string =>
+  Object.entries(pluginFiles(app, themes)).find(([path]) => /themes\.(json|tsv)$/.test(path))![1];
