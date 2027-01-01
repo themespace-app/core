@@ -134,7 +134,7 @@ impl Catalog {
         Self::shipped(OWN)
     }
 
-    /// Hundreds of schemes from Tinted Theming.
+    /// Hundreds of free themes, from Tinted Theming and other projects.
     pub fn tinted() -> Self {
         Self::shipped(TINTED)
     }

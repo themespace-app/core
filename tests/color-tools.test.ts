@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { presets, parseTheme, resolve } from "../lib/theme";
+import { contrast, luminance, presets, parseTheme, resolve } from "../lib/theme";
 import {
   decodeThemeShare,
   deriveCounterpartMode,
   encodeThemeShare,
+  adjustPalette,
+  hexToHsl,
   transformPalette,
   type PaletteTransform,
 } from "../lib/color-tools";
@@ -69,6 +71,48 @@ test("palette transforms produce valid themes and preserve readability", () => {
     const fgCheck = auditContrast(next, "dark").find((c) => c.id === "foreground")!;
     assert.ok(fgCheck.pass, `${kind} kept foreground contrast`);
   }
+});
+
+test("adjusting a side moves its colors and keeps it readable", () => {
+  const still = {
+    warmth: 0,
+    hue: 0,
+    vividness: 0,
+    brightness: 0,
+    contrast: 0,
+  };
+  for (const theme of presets)
+    for (const mode of ["light", "dark"] as const) {
+      const palette = theme.modes[mode];
+      if (!palette) continue;
+      assert.equal(adjustPalette(palette, still), palette);
+      const text = ({ foreground, background }: typeof palette) =>
+        contrast(foreground, background);
+      for (const key of Object.keys(still) as (keyof typeof still)[])
+        for (const value of [-100, -35, 35, 100]) {
+          const next = adjustPalette(palette, { ...still, [key]: value }),
+            said = `${theme.id} ${mode} ${key} ${value}`;
+          parseTheme({ ...theme, modes: { ...theme.modes, [mode]: next } });
+          // Vesper is grays and full colors: nothing there gets stronger.
+          if (key !== "vividness" || value < 0)
+            assert.notDeepEqual(next, palette, said);
+          assert.ok(text(next) >= Math.min(4.49, text(palette)), said);
+          assert.deepEqual(
+            Object.keys(next.overrides),
+            Object.keys(palette.overrides),
+          );
+        }
+      const lum = (value: number) =>
+        luminance(
+          adjustPalette(palette, { ...still, brightness: value }).background,
+        );
+      assert.ok(lum(-60) <= lum(0) && lum(0) <= lum(60), theme.id);
+      assert.ok(lum(-60) < lum(60), theme.id);
+      // A theme's red stays red.
+      const turned = adjustPalette(palette, { ...still, hue: 100 });
+      const far = Math.abs(hexToHsl(turned.error)[0] - hexToHsl(palette.error)[0]);
+      assert.ok(Math.min(far, 360 - far) < 6, theme.id);
+    }
 });
 
 test("shareable URL encoding round-trips themes and rejects malformed payloads", () => {

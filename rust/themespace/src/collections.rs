@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 
 use crate::Theme;
 
@@ -24,7 +24,7 @@ const CLASSICS: [&str; 16] = [
 
 /// The collections, in the order they're shown. Most are families, by how their
 /// themes' names start.
-const NAMES: [&str; 17] = [
+const NAMES: [&str; 16] = [
     "Classics",
     "ThemeSpace",
     "Atelier",
@@ -41,8 +41,17 @@ const NAMES: [&str; 17] = [
     "Stranger Theme",
     "Tokyo Night",
     "Windows",
-    "Tinted Theming",
 ];
+
+/// The projects that other themes are from, each a collection too.
+static SOURCES: LazyLock<Vec<Source>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../data/collections.json")).expect("generated file")
+});
+
+#[derive(serde::Deserialize)]
+struct Source {
+    name: String,
+}
 
 /// Themes that belong together.
 #[derive(Clone, Debug)]
@@ -60,7 +69,8 @@ impl Collection {
     pub fn all() -> &'static [Self] {
         static ALL: OnceLock<Vec<Collection>> = OnceLock::new();
         ALL.get_or_init(|| {
-            let all = NAMES.into_iter().map(|name| {
+            let sources = SOURCES.iter().map(|source| source.name.as_str());
+            let all = NAMES.into_iter().chain(sources).map(|name| {
                 let themes = Theme::all().iter();
                 let mut themes: Vec<_> = themes
                     .filter_map(|theme| Some((place_in(name, theme)?, theme)))
@@ -82,14 +92,14 @@ fn place_in(collection: &str, theme: &Theme) -> Option<usize> {
         "ThemeSpace" => theme.author == "ThemeSpace",
         // A theme of its own, not one of that family.
         "Material" if name == "material dark" => false,
-        "Tinted Theming" => theme
-            .description
-            .ends_with("from the Tinted Theming collection."),
         "Nightfox" => {
             let foxes = ["night", "carbon", "dawn", "day", "dusk", "nord", "tera"];
             name.strip_suffix("fox")
                 .is_some_and(|which| foxes.contains(&which))
         }
+        source if SOURCES.iter().any(|s| s.name == source) => theme
+            .description
+            .ends_with(&format!("from the {source} collection.")),
         family => name
             .strip_prefix(&family.to_lowercase())
             .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric)),

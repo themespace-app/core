@@ -1,3 +1,4 @@
+import sources from "../../../data/collections.json";
 import type { Theme } from "../../../lib/theme";
 
 /** Themes that belong together. */
@@ -62,10 +63,10 @@ export function collections(themes: readonly Theme[]): Collection[] {
       const start = startOf(name);
       return { name, themes: themes.filter((t) => start.test(t.name)) };
     }),
-    {
-      name: "Tinted Theming",
-      themes: themes.filter((t) => t.description.endsWith("from the Tinted Theming collection.")),
-    },
+    ...sources.map(({ name }) => ({
+      name,
+      themes: themes.filter((t) => t.description.endsWith(`from the ${name} collection.`)),
+    })),
   ];
   return all.filter((collection) => collection.themes.length > 0);
 }

@@ -12,6 +12,7 @@ import { generateTarget } from "./exporters";
 import { extractColors, palettesFromImage } from "./palette-tools";
 import { shippedCodes } from "./shipped-codes";
 import catalog from "../data/catalog.json";
+import collections from "../data/collections.json";
 
 /**
  * What the Rust crates in `rust` ship and must match. This file
@@ -279,6 +280,7 @@ export async function rustFiles(): Promise<Record<string, string>> {
   return {
     "data/themes.json": list(presets.map(parseTheme)),
     "data/catalog.json": list(catalog),
+    "data/collections.json": JSON.stringify(collections, null, 1) + "\n",
     "data/codes.json":
       JSON.stringify(
         Object.fromEntries(

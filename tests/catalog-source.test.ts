@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import catalog from "../data/catalog.json";
-import { catalogFrom } from "../lib/catalog-source";
-import { contrast } from "../lib/theme";
+import sources from "../data/collections.json";
+import free from "../data/free-themes.json";
+import { catalogFrom, freeThemes, type FreeTheme } from "../lib/catalog-source";
+import { contrast, rgb } from "../lib/theme";
 
 /** A dark scheme with the text and panel some converted terminal schemes have. */
 const scheme = (text: string, panel: string) => ({
@@ -68,4 +70,50 @@ test("the themes people know have their own colors", () => {
     [background, surface, accent],
     ["#263238", "#2e3c43", "#82aaff"],
   );
+});
+
+const far = (a: string, b: string) =>
+  Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
+
+test("a free theme keeps the colors its project gives it", () => {
+  const all = free as unknown as FreeTheme[];
+  const { themes, left } = freeThemes(all);
+  assert.deepEqual(left, ["Morph (light)", "Spearmint (light)"]);
+  for (const theme of themes) {
+    const own = all.find(
+      (t) => t.name === theme.name && theme.description.includes(t.from),
+    )!;
+    for (const [mode, palette] of Object.entries(theme.modes)) {
+      const colors = own.modes[mode as "dark"]!;
+      for (const [role, color] of Object.entries(colors)) {
+        if (role === "ansi")
+          (color as string[]).forEach((c, i) =>
+            assert.equal(palette.overrides[`ansi${i}`], c),
+          );
+        // Quiet text and panels may move further, so they can be read.
+        else if (role === "foreground")
+          assert.ok(far(palette.foreground, color as string) < 36, theme.id);
+        else if (role === "muted" || role === "surface") continue;
+        else
+          assert.equal(
+            palette[role as "accent"] ?? palette.overrides[role],
+            color,
+            `${theme.id} ${role}`,
+          );
+      }
+      assert.ok(contrast(palette.foreground, palette.background) >= 4.5);
+    }
+  }
+});
+
+test("every theme in the catalog says which collection it's from", () => {
+  for (const { id, description } of catalog)
+    assert.ok(
+      sources.some(({ name }) =>
+        description.endsWith(`from the ${name} collection.`),
+      ),
+      id,
+    );
+  for (const { name, license, copyright, url, licenseUrl } of sources)
+    assert.ok(license && copyright && url && licenseUrl, name);
 });

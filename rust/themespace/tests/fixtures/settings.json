@@ -596,6 +596,50 @@
   [
    "Tinted Theming",
    "0x96f 3024 3024-day 3024-night abyssal adventure-time alien-blood alucard apathy apprentice argonaut arroz-con-dulce arthur ascendancy ashes ataerm atelier-cave atelier-dune atelier-estuary atelier-forest atelier-heath atelier-lakeside atelier-plateau atelier-savanna atelier-seaside atelier-sulphurpool atlas ayu-mirage aztec banana-blueberry batman berlin bespin birds-of-paradise black-metal black-metal-bathory black-metal-burzum black-metal-dark-funeral black-metal-gorgoroth black-metal-immortal black-metal-khold black-metal-marduk black-metal-mayhem black-metal-nile black-metal-venom blazer blue-berry-pie blue-matrix blueforest blueish bluloco bogota boo-shnickle borland bosque brasa breeze brewer bright broadcast brogrammer brushtrees builtin builtin-pastel-dark builtin-solarized builtin-tango-dark cacao carbonfox caroline catppuccin-frappe catppuccin-latte catppuccin-macchiato catppuccin-mocha cerulean-signal chalk chalkboard challenger-deep charcoal chicago-day chicago-night chinoiserie chinoiserie-midnight chinoiserie-morandi chinoiserie-night ciapre circus classic cobalt-neon cobalt2 codeschool colors corduroy crayon-pony-fish cupcake cupertino cyberdyne cyberpunk da-one-black da-one-gray da-one-ocean da-one-paper da-one-sea da-one-white danqing darcula dark-plus darkmoss darktooth darkviolet dawnfox dayfox decaf deep deep-oceanic-next default desert digital-rain dimmed-monokai dirtysea duskfox earthsong edge eighties eldritch elemental elementary embarcadero embers emil encom equilibrium equilibrium-gray eris espresso espresso-libre eva eva-dim evenok-dark everforest-hard everforest-medium everforest-soft fideloper firefox-dev fish-tank flat flatland floraverse forest-blue framer front-end-delight fruit-soda fun-forrest galaxy gigavolt github-colorblind github-dark-dimmed github-high-contrast google gotham grape grayscale greenscreen gruber gruvbox-dark-medium-forest gruvbox-dark-pale gruvbox-hard gruvbox-material-hard gruvbox-material-medium gruvbox-material-soft gruvbox-medium gruvbox-soft hacktober hardcore hardhacker harmonic16 heetch helios helsinki highway hipster-green hivacruz homebrew hopscotch horizon horizon-terminal humanoid hurtado hybrid ia ic-green-ppl ic-orange-ppl icy idle-toes irblack isotope jabuti jackie-brown japanesque jellybeans jet-brains-darcula kanagawa-dragon katy kibble kimber kissa-latte kissa-macchiato lab-fox lahabana laser later-this-evening lavandula lavense lichen-chartreuse lime linux-vt london lovelace lumina-aurora lumina-canopy lumina-cherenkov lumina-dusk lumina-ember lumina-espresso lumina-harbor lumina-lagoon lumina-nebula lumina-olive lumina-oxblood lumina-parchment lumina-polaire lumina-quartz lumina-rayleigh lumina-vitrail macintosh madrid marrakesh materia material material-dark material-darker material-lighter material-palenight material-vivid mathias measured medallion mellow-purple mexico-light mezcal miami mission-brogue misterioso mocha molokai mona-lisa monokai-vivid moonlight mountain nebula neovim night-lion-v1 night-lion-v2 night-owlish-light nightfox noche nocturnal-winter nordfox nova obsidian ocean oceanic-material oceanicnext ocote ollie one-black one-half-light onedark operator-mono-dark oslo outrun-dark oxocarbon pandora papel papercolor paraiso paris pasque pastelon-de-amarillos paul-millr pencil penumbra penumbra-dark-contrast-plus penumbra-dark-contrast-plus-plus phd piatto-light pico pinky pnevma pop porple praha precious-dark-eleven precious-dark-fifteen precious-light-warm precious-light-white primer primer-dark-dimmed pro purple-rain purpledream purplepeter qualia railscasts rebecca red-alert red-planet red-sands rippedcasts rose-pine-dawn rose-pine-moon royal saga sagelight sakura sandcastle scarlet-protocol sea-shells seafoam-pastel selenized selenized-black selenized-white sequoia-monochrome sequoia-moonlight sequoia-retro serendipity-midnight serendipity-morning serendipity-sunset seti shades-of-purple shadesmear shaman shapeshifter silk slate sleepy-hollow smyck snazzy soft-server solarflare solarized-dark-higher-contrast solarized-dark-patched space-gray-eighties space-gray-eighties-dull spaceduck spacedust spacemacs sparky spiderman square standardized stella still-alive stranger-theme-dimension-x stranger-theme-hawkins stranger-theme-starcourt stranger-theme-the-lab stranger-theme-tigers stranger-theme-upside-down summercamp summerfruit sundried swamp synth-midnight tango tango-adapted tango-half-adapted tarot tender terafox terracotta thayer-bright the-hulk tinta tokio tokyo-city tokyo-city-terminal tokyo-night-moon tokyo-night-storm tokyo-night-terminal tokyo-night-terminal-storm tokyodark tokyodark-terminal tomorrow tomorrow-night tomorrow-night-eighties toy-chest treehouse tube twilight ubuntu ultra-violet under-the-sea unikitty-reversible uwunicorn valua vibrant-ink vice violet-dark warm-neon wez wild-cherry windows-10 windows-95 windows-highcontrast windows-nt wombat woodland wryan x xcode-dusk yesterday yesterday-bright yesterday-night zenbones zenburn"
+  ],
+  [
+   "daisyUI",
+   "daisyui daisyui-abyss daisyui-acid daisyui-aqua daisyui-autumn daisyui-black daisyui-bumblebee daisyui-business daisyui-caramel-latte daisyui-cmyk daisyui-coffee daisyui-corporate daisyui-cupcake daisyui-cyberpunk daisyui-dim daisyui-emerald daisyui-fantasy daisyui-forest daisyui-garden daisyui-halloween daisyui-lemonade daisyui-lo-fi daisyui-luxury daisyui-night daisyui-pastel daisyui-retro daisyui-silk daisyui-sunset daisyui-synthwave daisyui-valentine daisyui-winter daisyui-wireframe"
+  ],
+  [
+   "Bootswatch",
+   "bootswatch-brite bootswatch-cerulean bootswatch-cosmo bootswatch-cyborg bootswatch-darkly bootswatch-flatly bootswatch-journal bootswatch-litera bootswatch-lumen bootswatch-lux bootswatch-materia bootswatch-minty bootswatch-pulse bootswatch-quartz bootswatch-sandstone bootswatch-simplex bootswatch-spacelab bootswatch-superhero bootswatch-united bootswatch-vapor bootswatch-versa bootswatch-yeti bootswatch-zephyr"
+  ],
+  [
+   "Rainglow",
+   "rainglow-absent rainglow-azure rainglow-banner rainglow-blink rainglow-carbonight rainglow-chocolate rainglow-coffee rainglow-crackpot rainglow-crisp rainglow-darkside rainglow-fodder rainglow-frantic rainglow-freshcut rainglow-frontier rainglow-glance rainglow-grunge rainglow-hawaii rainglow-iceberg rainglow-jewel rainglow-juicy rainglow-kiwi rainglow-lavender rainglow-lichen rainglow-mellow rainglow-mintchoc rainglow-morass rainglow-newton rainglow-pastel rainglow-peacock rainglow-peel rainglow-penitent rainglow-piggy rainglow-potpourri rainglow-prime rainglow-rainbow rainglow-scorch rainglow-solarflare rainglow-sourlick rainglow-spearmint rainglow-spitfire rainglow-storm rainglow-tetra rainglow-turnip rainglow-tweed rainglow-vegetable rainglow-violaceous rainglow-vision-colorblind rainglow-warlock rainglow-waste"
+  ],
+  [
+   "Base2Tone",
+   "base2tone-cave base2tone-desert base2tone-drawbridge base2tone-earth base2tone-evening base2tone-field base2tone-forest base2tone-garden base2tone-heath base2tone-lake base2tone-lavender base2tone-mall base2tone-meadow base2tone-morning base2tone-motel base2tone-pool base2tone-porch base2tone-sea base2tone-space base2tone-suburb"
+  ],
+  [
+   "Noctis",
+   "noctis noctis-azureus noctis-bordo noctis-hibernus noctis-lilac noctis-lux noctis-minimus noctis-obscuro noctis-sereno noctis-uva noctis-viola"
+  ],
+  [
+   "Zenbones",
+   "zenbones-duckbones zenbones-forestbones zenbones-kanagawabones zenbones-neobones zenbones-nordbones zenbones-rosebones zenbones-seoulbones zenbones-tokyobones zenbones-vimbones zenbones-zenwritten"
+  ],
+  [
+   "Doom Emacs",
+   "doom-1337 doom-acario doom-earl-grey doom-feather doom-homage-black doom-homage-white doom-laserwave doom-manegarm doom-miramare doom-old-hope doom-opera doom-rouge doom-vibrant"
+  ],
+  [
+   "mini.nvim",
+   "miniautumn miniblue minicyan minischeme minispring minisummer miniwinter"
+  ],
+  [
+   "Sonokai",
+   "sonokai sonokai-andromeda sonokai-atlantis sonokai-espresso"
+  ],
+  [
+   "Kansō",
+   "kanso kanso-mist kanso-zen"
+  ],
+  [
+   "Vitesse",
+   "vitesse vitesse-black vitesse-soft"
   ]
  ],
  "adopted": [
