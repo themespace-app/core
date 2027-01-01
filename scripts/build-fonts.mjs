@@ -1,15 +1,18 @@
 // Regenerates the font catalog from pinned Fontsource packages:
-//   typefaces/   WOFF2 files by script, and each family's license
+//   typefaces/   WOFF2 files by script, each family's license, and a list of them. It's the
+//                `fonts` repository, so what it writes is committed and pushed there first
 //   lib/font-catalog.ts, typefaces.css
 // Run after editing font-sources.json. Results are committed, so builds and
 // installs never fetch fonts.
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const sources = JSON.parse(await readFile(at("./font-sources.json"), "utf8"));
 const out = at("../typefaces/");
-await rm(out, { recursive: true, force: true });
+// Only the fonts: the folder is a submodule, with a .git and a README of its own.
+await rm(out + "licenses", { recursive: true, force: true });
+for (const file of await readdir(out)) if (file.endsWith(".woff2")) await rm(out + file);
 await mkdir(out + "licenses", { recursive: true });
 
 /** Every script but the huge ones (Chinese, Japanese, Korean) and the scholarly. */
@@ -81,7 +84,12 @@ async function family(category, name, path, version) {
   }
   const scriptsOf = [["latin", unicode.latin ?? latin], ...extra];
   await writeFile(`${out}licenses/${slug}.txt`, await get(`${base}/LICENSE`));
-  return { name, category, files, scripts: scriptsOf };
+  const license = (await readFile(`${out}licenses/${slug}.txt`, "utf8")).toLowerCase();
+  const under = ["SIL Open Font License", "Apache License", "Ubuntu Font Licence"].find((known) =>
+    license.includes(known.toLowerCase()),
+  );
+  if (!under) throw new Error(`${name} has a license we don't know`);
+  return { name, category, files, scripts: scriptsOf, slug, under };
 }
 const jobs = Object.entries(sources).flatMap(([category, list]) =>
   list.map(([name, path, version]) => () => family(category, name, path, version)),
@@ -124,3 +132,13 @@ await writeFile(
     "\n",
 );
 console.log(`${catalog.length} families`);
+await writeFile(
+  out + "FONTS.md",
+  `# Every family\n\n${catalog.length}, by kind.\n\n| Family | Kind | Scripts | License |\n| --- | --- | --- | --- |\n` +
+    catalog
+      .map(
+        ({ name, category, scripts, slug, under }) =>
+          `| ${name} | ${category} | ${scripts.map(([script]) => script).join(", ")} | [${under}](licenses/${slug}.txt) |\n`,
+      )
+      .join(""),
+);

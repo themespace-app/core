@@ -38,8 +38,8 @@ For the web packages, build them here first. [What they've been tried in](docs/f
 | Folder | What it is |
 | --- | --- |
 | [lib](lib/) | The theme format, its colors, and the files it makes for each app |
-| [data](data/) | The themes, and the codes that must keep working |
-| [typefaces](typefaces/) | The fonts a theme can name, with their licenses |
+| [data](https://github.com/themespace-app/themes) | The themes, and the codes that must keep working. A submodule, the `themes` repository |
+| [typefaces](https://github.com/themespace-app/fonts) | The fonts a theme can name, with their licenses. A submodule, the `fonts` repository |
 | [js](js/) | The React panel, which every web package draws |
 | [frameworks](frameworks/) | The panel for other frameworks, and the apps it's tried in |
 | [rust](rust/) | The Rust libraries |
@@ -47,11 +47,15 @@ For the web packages, build them here first. [What they've been tried in](docs/f
 `lib/theme.ts` owns the [theme format](docs/theme-format.md). The Rust libraries follow it: `npm run rust:fixtures`
 writes the themes they ship and the answers their tests must match.
 
+The few themes shown first are in `lib/theme.ts`; the rest are in `data`. To change a theme or a font, commit
+and push in that repository first, then move the submodule here.
+
 ## Working on it
 
 You need Node 22.13 or newer (24.15 for the panel in other frameworks), and Rust.
 
 ```sh
+git submodule update --init
 npm ci && npm run check
 cd js && npm ci && npm run check
 bash frameworks/build.sh check && node frameworks/check.mjs next-16-app

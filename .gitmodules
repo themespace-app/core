@@ -1,0 +1,6 @@
+[submodule "data"]
+	path = data
+	url = https://github.com/themespace-app/themes.git
+[submodule "typefaces"]
+	path = typefaces
+	url = https://github.com/themespace-app/fonts.git

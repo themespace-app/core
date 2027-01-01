@@ -18,6 +18,11 @@ if (lost.length)
       .join(",\n")}`,
   );
 
+// The themes repository has them too, for who looks there.
+writeFileSync(
+  new URL("../data/starters.json", import.meta.url),
+  files["data/themes.json"],
+);
 for (const [file, text] of Object.entries(files)) {
   writeFileSync(at(file), text);
   console.log(`rust/themespace/${file}`);

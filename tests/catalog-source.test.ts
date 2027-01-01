@@ -3,8 +3,9 @@ import { test } from "node:test";
 import catalog from "../data/catalog.json";
 import sources from "../data/collections.json";
 import free from "../data/free-themes.json";
+import starters from "../data/starters.json";
 import { catalogFrom, freeThemes, type FreeTheme } from "../lib/catalog-source";
-import { contrast, rgb } from "../lib/theme";
+import { contrast, parseTheme, presets, rgb } from "../lib/theme";
 
 /** A dark scheme with the text and panel some converted terminal schemes have. */
 const scheme = (text: string, panel: string) => ({
@@ -127,4 +128,8 @@ test("every theme in the catalog says which collection it's from", () => {
     );
   for (const { name, license, copyright, url, licenseUrl } of sources)
     assert.ok(license && copyright && url && licenseUrl, name);
+});
+
+test("the themes repository has the themes shown first as they are here", () => {
+  assert.deepEqual(starters, presets.map(parseTheme));
 });
