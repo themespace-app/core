@@ -105,5 +105,23 @@
   "licenseUrl": "https://github.com/antfu/vscode-theme-vitesse/blob/2862595c3d5d05fabfd5aeb50bcbb79ea2f8d85f/LICENSE.md",
   "copyright": "Copyright (c) 2020 Primer\nCopyright (c) 2021 Anthony Fu",
   "commit": "2862595c3d5d05fabfd5aeb50bcbb79ea2f8d85f"
+ },
+ {
+  "name": "tweakcn",
+  "by": "jnsahaj",
+  "url": "https://github.com/jnsahaj/tweakcn",
+  "license": "Apache-2.0",
+  "licenseUrl": "https://github.com/jnsahaj/tweakcn/blob/a3b47b37cba97dd637de517aab52c45ec0f83456/LICENSE",
+  "copyright": "Copyright the tweakcn authors (its LICENSE names no one)",
+  "commit": "a3b47b37cba97dd637de517aab52c45ec0f83456"
+ },
+ {
+  "name": "Neomodern",
+  "by": "Casey Miller",
+  "url": "https://github.com/casedami/neomodern.nvim",
+  "license": "Apache-2.0",
+  "licenseUrl": "https://github.com/casedami/neomodern.nvim/blob/d41469578922a23d75a0d9e8deef1e34837230a6/LICENSE",
+  "copyright": "Copyright 2024 Casey D. Miller",
+  "commit": "d41469578922a23d75a0d9e8deef1e34837230a6"
  }
 ]

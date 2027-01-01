@@ -106,6 +106,17 @@ test("a free theme keeps the colors its project gives it", () => {
   }
 });
 
+test("a theme has its project's license, and every role even if its project hasn't", () => {
+  const of = (id: string) => catalog.find((theme) => theme.id === id)!;
+  assert.equal(of("tweakcn-graphite").license, "Apache-2.0");
+  assert.equal(of("neomodern-moon").license, "Apache-2.0");
+  assert.equal(of("daisyui").license, "MIT");
+  for (const { id, modes } of catalog.filter((t) => t.license === "Apache-2.0"))
+    for (const { success, warning, background } of Object.values(modes))
+      for (const color of [success, warning])
+        assert.ok(contrast(color, background) >= 4.5, id);
+});
+
 test("every theme in the catalog says which collection it's from", () => {
   for (const { id, description } of catalog)
     assert.ok(

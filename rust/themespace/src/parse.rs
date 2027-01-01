@@ -263,7 +263,9 @@ pub(crate) fn theme(value: &Value) -> Result<Theme> {
         "font size",
     )?;
     let license = match t.get("license").and_then(Value::as_str) {
-        Some(l @ ("CC0-1.0" | "MIT" | "All rights reserved" | "Unspecified")) => l.to_owned(),
+        Some(l @ ("CC0-1.0" | "MIT" | "Apache-2.0" | "All rights reserved" | "Unspecified")) => {
+            l.to_owned()
+        }
         _ => return fail("Choose a valid license."),
     };
     let id = slugify(&string(t.get("id"), 80, "theme ID")?);
