@@ -1,4 +1,5 @@
 import catalog from "../data/catalog.json";
+import { collections } from "./collections";
 import { template, templateTargets } from "./app-templates";
 import { ownTemplates } from "./own-templates";
 import { mix, parseTheme, presets, readableOn, resolve, type Appearance, type Theme } from "./theme.js";
@@ -29,9 +30,10 @@ export const shippedThemes = (): Theme[] => [...presets, ...catalog.map(parseThe
 
 /**
  * Every theme on a line of its own. A half is its colors in the order of `colors`, all in
- * one text, six letters each.
+ * one text, six letters each. Its own themes come with their collections, by their IDs.
  */
-export function themesFile(names: readonly string[], themes = shippedThemes()): string {
+export function themesFile(names: readonly string[], found?: Theme[]): string {
+  const themes = found ?? shippedThemes();
   const half = (theme: Theme, mode: Appearance) => {
     if (!theme.modes[mode]) return undefined;
     const colors: Record<string, string> = resolve(theme, mode);
@@ -45,7 +47,10 @@ export function themesFile(names: readonly string[], themes = shippedThemes()): 
       dark: half(theme, "dark"),
     }),
   );
-  return `{"colors":${JSON.stringify(names)},"themes":[\n${lines.join(",\n")}\n]}\n`;
+  const inside = collections(found ? [] : themes).map(({ name, themes }) =>
+    JSON.stringify({ name, themes: themes.map(({ id }) => id) }),
+  );
+  return `{"colors":${JSON.stringify(names)},"collections":[\n${inside.join(",\n")}\n],"themes":[\n${lines.join(",\n")}\n]}\n`;
 }
 
 /** The colors a file made by `template` asks for. */

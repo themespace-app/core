@@ -4,7 +4,7 @@ import test from "node:test";
 import { canonical } from "../../lib/codes";
 import { presets } from "../../lib/theme";
 import { createCatalog, everything, themespace, tinted } from "../src/core/catalog";
-import { collections } from "../src/core/collections";
+import { collections } from "../../lib/collections";
 import { change, controls, valueOf, worn } from "../src/core/controls";
 import {
   copyDraft,

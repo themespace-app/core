@@ -1,6 +1,6 @@
 import tinted from "../../data/catalog.json";
 import { extraRoles, presets, resolve, type Theme } from "../../lib/theme";
-import { collections } from "../src/core/collections";
+import { collections } from "../../lib/collections";
 import { change, controls, worn } from "../src/core/controls";
 import { editDraft, groups, roles, setColor } from "../src/core/draft";
 import { add, adopt, choose, defaultSettings, setFavorite } from "../src/core/settings";

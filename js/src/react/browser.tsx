@@ -3,7 +3,7 @@ import type { Appearance, Theme } from "../../../lib/theme";
 import { writeCodes } from "../core/bring";
 import { explore, savedThemes, type Found as Published } from "../core/online";
 import { circle } from "../core/preview";
-import { collections, community, type Collection } from "../core/collections";
+import { collections, community, type Collection } from "../../../lib/collections";
 import { has, nearest, search, type Added } from "../core/settings";
 import { AccountLine, count, Offer, SignInStep, Waiting, type Account, type Online } from "./account";
 import { cardOf, Cards, Found, Pair, Tool, type Actions, type Card } from "./cards";

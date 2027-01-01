@@ -5,15 +5,17 @@ import { mix, readableOn, resolve, rgb, slugify } from "../lib/theme";
 import { ownTemplates } from "../lib/own-templates";
 import { pluginApps, pluginFiles, pluginThemes, shippedThemes } from "../lib/plugin-files";
 
-type Carried = { colors: string[]; themes: { id: string; light?: string; dark?: string }[] };
+type Carried = { colors: string[]; collections: { name: string; themes: string[] }[]; themes: { id: string; light?: string; dark?: string }[] };
 
 test("the Neovim plugin wears every theme as the website's file does", () => {
   const files = pluginFiles("neovim");
-  const { colors, themes }: Carried = JSON.parse(files["lua/themespace/themes.json"]);
+  const { colors, collections, themes }: Carried = JSON.parse(files["lua/themespace/themes.json"]);
   const highlights = files["lua/themespace/highlights.lua"].split("\n").slice(2, -2);
   const all = shippedThemes();
   assert.deepEqual(themes.map((t) => t.id), all.map((t) => t.id));
   assert.equal(new Set(themes.map((t) => t.id)).size, themes.length);
+  assert.ok(collections.find(({ name }) => name === "Classics")!.themes.includes("nord"));
+  assert.ok(collections.every(({ themes: inside }) => inside.every((id) => all.some((t) => t.id === id))));
   for (const [i, theme] of all.entries())
     for (const mode of ["light", "dark"] as const) {
       const half = themes[i][mode];

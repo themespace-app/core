@@ -1,7 +1,7 @@
 export { readCode, showCode } from "../../lib/codes";
 export { parseTheme, type Appearance, type Palette, type Theme } from "../../lib/theme";
 export { createCatalog, everything, pick, themespace, tinted, type Catalog } from "./core/catalog";
-export { collections, community, type Collection } from "./core/collections";
+export { collections, community, type Collection } from "../../lib/collections";
 export {
   change,
   controls,

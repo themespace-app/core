@@ -1,5 +1,5 @@
-import sources from "../../../data/collections.json";
-import type { Theme } from "../../../lib/theme";
+import sources from "../data/collections.json";
+import type { Theme } from "./theme";
 
 /** Themes that belong together. */
 export type Collection = { name: string; themes: Theme[] };
