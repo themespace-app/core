@@ -62,27 +62,33 @@ const asked = (text: string) => [
 type Place = { name: string; of: (colors: Record<string, string>) => string };
 
 /**
- * Every theme as a table, for apps whose language has no JSON: the names of the colors on
- * the first line, and then a theme each, with its ID, its name, its light and dark half, and
- * how round it is if the app asks.
+ * Every theme as a table, for apps whose language has no JSON. The first line has the names
+ * of the colors, and then those of the collections with `|` between them. Then it's a theme
+ * each: its ID, its name, its light and dark half, how round it is if the app asks, and its
+ * collections.
  */
-export function themesTable(places: readonly Place[], hasRadius = false, themes = shippedThemes()): string {
+export function themesTable(places: readonly Place[], hasRadius = false, found?: Theme[]): string {
+  const themes = found ?? shippedThemes();
+  // A tab or a new line would be another column or theme.
+  const plain = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ");
   const half = (theme: Theme, mode: Appearance) => {
     if (!theme.modes[mode]) return "";
     const colors: Record<string, string> = resolve(theme, mode);
     return places.map(({ of }) => of(colors).slice(1)).join("");
   };
+  const all = collections(found ? [] : themes);
   const rows = themes.map((theme) =>
     [
       theme.id,
-      // A tab or a new line would be another column or theme.
-      theme.name.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " "),
+      plain(theme.name),
       half(theme, "light"),
       half(theme, "dark"),
-      ...(hasRadius ? [theme.style.radius] : []),
+      hasRadius ? theme.style.radius : "",
+      all.filter((one) => one.themes.includes(theme)).map(({ name }) => name).join("|"),
     ].join("\t"),
   );
-  return [places.map(({ name }) => name).join(" "), ...rows, ""].join("\n");
+  const first = `${places.map(({ name }) => name).join(" ")}\t${all.map(({ name }) => name).join("|")}`;
+  return [first, ...rows, ""].join("\n");
 }
 
 /**
@@ -94,7 +100,6 @@ function carried(texts: Files, themes?: Theme[], table = "themes.tsv"): Files {
   const places = new Map<string, Place>(
     listed.map((name) => [name, { name, of: (colors) => colors[name] }]),
   );
-  let mixes = 0;
   const place = (asked: string, how = ""): string => {
     const [first, second] = asked.split("+").map((part) => part.replace(/^(light|dark)\./, ""));
     const key = how === "on" ? `${asked}|on` : second ? `${first}+${second}` : first;
@@ -106,7 +111,7 @@ function carried(texts: Files, themes?: Theme[], table = "themes.tsv"): Files {
           : second
             ? (colors) => mix(colors[first], colors[other], Number(weight))
             : (colors) => colors[first];
-      const name = how === "on" ? `on_${first}` : second ? `mix${(mixes += 1)}` : first;
+      const name = how === "on" ? `on_${first}` : second ? key.replaceAll(/\W+/g, "_") : first;
       places.set(key, { name, of });
     }
     return places.get(key)!.name;

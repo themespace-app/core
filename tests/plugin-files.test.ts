@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { collections } from "../lib/collections";
 import { test } from "node:test";
 import { generateTarget } from "../lib/exporters";
 import { mix, readableOn, resolve, rgb, slugify } from "../lib/theme";
@@ -32,7 +33,7 @@ test("the Neovim plugin wears every theme as the website's file does", () => {
 /** As a plugin does it: with the row of its table, and nothing else. */
 function fill(text: string, table: string, id: string, mode: "light" | "dark") {
   const [first, ...rows] = table.trimEnd().split("\n");
-  const names = first.split(" ");
+  const names = first.split("\t")[0].split(" ");
   const [, name, light, dark, radius] = rows.map((row) => row.split("\t")).find((row) => row[0] === id)!;
   const halves = { light: light || dark, dark: dark || light };
   return text.replace(/\{\{(?:(light|dark)\.)?(\w+)(?:\*([\d.]+))?(\|words)?\}\}/g, (_, half, what, times, words) => {
@@ -101,10 +102,29 @@ test("themes a plugin finds online come as its own do, and a name can't make a r
     }
     const all = Object.entries(pluginFiles(app)).find(([path]) => path.endsWith("themes.tsv"))![1].split("\n");
     const [names, first, second, end] = table.split("\n");
-    assert.equal(names, all[0], app);
+    // Collections are only of what a plugin carries.
+    const alone = (row: string) => row.slice(0, row.lastIndexOf("\t"));
+    assert.equal(names, `${alone(all[0])}\t`, app);
     assert.equal(end, "", app);
-    assert.ok(all.includes(second), app);
-    const own = all.find((row) => row.startsWith("nord\t"))!.split("\t").slice(2);
-    assert.deepEqual(first.split("\t"), ["K7M2QX9A", "A b c d", ...own], app);
+    assert.ok(all.some((row) => alone(row) === alone(second)), app);
+    const own = all.find((row) => row.startsWith("nord\t"))!.split("\t").slice(2, -1);
+    assert.deepEqual(first.split("\t"), ["K7M2QX9A", "A b c d", ...own, ""], app);
+  }
+});
+
+test("a plugin's table has what the hub's list has", () => {
+  const rows = pluginFiles("kitty")["themes.tsv"].trimEnd().split("\n").map((row) => row.split("\t"));
+  const [first, ...themes] = rows;
+  assert.equal(first.length, 2);
+  assert.ok(themes.every((row) => row.length === 6));
+  const names = first[1].split("|");
+  const of = (name: string) => themes.filter((row) => row[5].split("|").includes(name)).map((row) => row[0]);
+  for (const { name, themes } of collections(shippedThemes()))
+    assert.deepEqual(of(name).sort(), themes.map(({ id }) => id).sort(), name);
+  assert.deepEqual(names, collections(shippedThemes()).map(({ name }) => name));
+  // A name for a color says what it's made from, so a table from another day fits too.
+  for (const app of pluginApps.filter((app) => app !== "neovim")) {
+    const table = Object.entries(pluginFiles(app)).find(([path]) => path.endsWith("themes.tsv"))![1];
+    assert.ok(!/\bmix\d/.test(table.split("\n")[0]), app);
   }
 });
