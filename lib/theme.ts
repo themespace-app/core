@@ -1591,11 +1591,11 @@ export const presets: Theme[] = [
     },
   ),
 ];
-presets[0].author = "Comfy community";
-presets[0].license = "Unspecified";
+presets[0].author = "Nyria";
+presets[0].license = "WTFPL";
 presets[0].modes.dark!.overrides = { input: "#191f2e", elevated: "#101320" };
 presets[0].description +=
-  " Dark palette from comfy-themes; light companion by ThemeSpace.";
+  " Dark colors from Comfy by Nyria; light version by ThemeSpace.";
 presets[4].defaultAppearance = "light";
 export function remixTheme(source: Theme, version?: number): Theme {
   const result = structuredClone(source);
