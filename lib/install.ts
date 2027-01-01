@@ -315,7 +315,7 @@ export function installSteps(target: string, theme: Theme): InstallStep[] {
     both = !!theme.modes.light && !!theme.modes.dark;
   const write = steps[target];
   if (!write) throw new Error(`No install steps for ${target}.`);
-  return write({
+  const made = write({
     slug,
     file: `${slug}-${mode}`,
     name: `${theme.name} ${mode}`,
@@ -327,4 +327,11 @@ export function installSteps(target: string, theme: Theme): InstallStep[] {
       ? { text: step }
       : { text: step[0], code: step[1] },
   );
+  const said = JSON.stringify(made),
+    other = mode === "dark" ? "light" : "dark";
+  // A web page shows both, and its steps say how.
+  const isPage = ["css", "scss", "tailwind", "shadcn"].includes(target);
+  if (both && !isPage && said.includes(mode) && !said.includes(other))
+    made.push({ text: `For ${other}, use \`${other}\` instead of \`${mode}\` in these steps` });
+  return made;
 }
