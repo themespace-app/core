@@ -10,6 +10,7 @@ import {
   type Theme,
 } from "./theme.js";
 import { componentDocument } from "./component-fixtures.js";
+import { installSteps } from "./install.js";
 import { getTarget } from "./targets.js";
 
 export type ThemeFile = { path: string; content: string };
@@ -2176,7 +2177,7 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
   const native = target.category !== "Web frameworks";
   add(
     "README.md",
-    `# ${theme.name} for ${target.name}\n\n${theme.description}\n\n## Install\n\n${target.install}\n\n## Export\n\nFormat: ${target.format}. Generator: ThemeSpace ${generatorVersion}.\nAppearances: ${modes.join(", ")}.\n${native ? "\nNative application loading has not been verified in this environment. Treat this export as beta and check it in your target version.\n" : ""}\n${target.limitation}\n\n[Official documentation](${target.docs})\n\n## Attribution\n\nTheme by ${theme.author}. Declared license: ${theme.license}.\n${theme.parent ? `Remixed from ${theme.parent.name} by ${theme.parent.author}.\n` : ""}Generated files contain color and appearance settings only. Keep existing application configuration separate.\n`,
+    `# ${theme.name} for ${target.name}\n\n${theme.description}\n\n## Install\n\n${installSteps(target.id, theme).map(({ text, code }, i) => `${i + 1}. ${text}${code ? `\n\n   \`\`\`\n   ${code.replaceAll("\n", "\n   ")}\n   \`\`\`` : ""}`).join("\n")}\n\n## Export\n\nFormat: ${target.format}. Generator: ThemeSpace ${generatorVersion}.\nAppearances: ${modes.join(", ")}.\n${native ? "\nNative application loading has not been verified in this environment. Treat this export as beta and check it in your target version.\n" : ""}\n${target.limitation}\n\n[Official documentation](${target.docs})\n\n## Attribution\n\nTheme by ${theme.author}. Declared license: ${theme.license}.\n${theme.parent ? `Remixed from ${theme.parent.name} by ${theme.parent.author}.\n` : ""}Generated files contain color and appearance settings only. Keep existing application configuration separate.\n`,
   );
   return files;
 }

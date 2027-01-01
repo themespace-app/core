@@ -1,5 +1,6 @@
 import {
   assignedFonts,
+  licenses,
   parseTheme,
   presets,
   resolve,
@@ -76,7 +77,10 @@ const cases: [name: string, edit: (theme: Record<string, any>) => unknown][] = [
   ["description not text", (t) => ({ ...t, description: 4 })],
   ["description cut and cleaned", (t) => ({ ...t, description: " a\tb " + "x".repeat(600) })],
   ["unknown license", (t) => ({ ...t, license: "GPL" })],
-  ["apache license", (t) => ({ ...t, license: "Apache-2.0" })],
+  ...licenses.map((license): (typeof cases)[number] => [
+    `${license} license`,
+    (t) => ({ ...t, license }),
+  ]),
   ["all rights reserved", (t) => ({ ...t, license: "All rights reserved" })],
   ["repeated targets", (t) => ({ ...t, targets: ["css", "bat", "css"] })],
   ["bad target", (t) => ({ ...t, targets: ["CSS"] })],

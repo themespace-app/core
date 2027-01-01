@@ -10,6 +10,33 @@ use crate::{
     style,
 };
 
+/// What a theme can say its license is, as `lib/theme.ts` has them.
+const LICENSES: [&str; 23] = [
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "CC-BY-SA-4.0",
+    "CC-BY-NC-4.0",
+    "CC-BY-NC-SA-4.0",
+    "MIT",
+    "ISC",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Apache-2.0",
+    "MPL-2.0",
+    "LGPL-3.0-or-later",
+    "GPL-2.0-only",
+    "GPL-2.0-or-later",
+    "GPL-3.0-only",
+    "GPL-3.0-or-later",
+    "AGPL-3.0-only",
+    "AGPL-3.0-or-later",
+    "Unlicense",
+    "0BSD",
+    "WTFPL",
+    "All rights reserved",
+    "Unspecified",
+];
+
 type Result<T> = std::result::Result<T, Error>;
 
 fn fail<T>(message: impl Into<String>) -> Result<T> {
@@ -263,9 +290,7 @@ pub(crate) fn theme(value: &Value) -> Result<Theme> {
         "font size",
     )?;
     let license = match t.get("license").and_then(Value::as_str) {
-        Some(l @ ("CC0-1.0" | "MIT" | "Apache-2.0" | "All rights reserved" | "Unspecified")) => {
-            l.to_owned()
-        }
+        Some(l) if LICENSES.contains(&l) => l.to_owned(),
         _ => return fail("Choose a valid license."),
     };
     let id = slugify(&string(t.get("id"), 80, "theme ID")?);

@@ -19,11 +19,32 @@ export type Palette = Record<BaseRole, string> & {
 export const fontRoles = ["body", "heading", "ui", "mono"] as const;
 export type FontRole = (typeof fontRoles)[number];
 export type FontFamilies = Partial<Record<FontRole, string>>;
-/** What a theme can say its license is. The Rust crate has the same ones. */
+/**
+ * What a theme can say its license is: SPDX names, and two that aren't licenses.
+ * The Rust crate has the same ones.
+ */
 export const licenses = [
   "CC0-1.0",
+  "CC-BY-4.0",
+  "CC-BY-SA-4.0",
+  "CC-BY-NC-4.0",
+  "CC-BY-NC-SA-4.0",
   "MIT",
+  "ISC",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
   "Apache-2.0",
+  "MPL-2.0",
+  "LGPL-3.0-or-later",
+  "GPL-2.0-only",
+  "GPL-2.0-or-later",
+  "GPL-3.0-only",
+  "GPL-3.0-or-later",
+  "AGPL-3.0-only",
+  "AGPL-3.0-or-later",
+  "Unlicense",
+  "0BSD",
+  "WTFPL",
   "All rights reserved",
   "Unspecified",
 ] as const;

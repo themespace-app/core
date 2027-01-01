@@ -396,6 +396,7 @@ test("downloaded repository builds independently and regenerates all outputs det
           "exporters.ts",
           "package.ts",
           "component-fixtures.ts",
+          "install.ts",
         ].map(async (name) => [
           name,
           await readFile(new URL("../lib/" + name, import.meta.url), "utf8"),
