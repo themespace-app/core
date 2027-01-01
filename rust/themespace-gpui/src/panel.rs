@@ -171,7 +171,7 @@ impl Browser {
     /// Looking through what people published.
     #[cfg(feature = "online")]
     fn is_published(&self) -> bool {
-        self.tab == Tab::Collections && self.collection == Some(Collection::COMMUNITY)
+        self.tab == Tab::Community
     }
 
     /// Choosing a collection, instead of a theme.

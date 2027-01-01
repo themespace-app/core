@@ -3,16 +3,16 @@ import type { Appearance, Theme } from "../../../lib/theme";
 import { writeCodes } from "../core/bring";
 import { explore, savedThemes, type Found as Published } from "../core/online";
 import { circle } from "../core/preview";
-import { collections, community, type Collection } from "../../../lib/collections";
+import { collections, type Collection } from "../../../lib/collections";
 import { has, nearest, search, type Added } from "../core/settings";
 import { AccountLine, count, Offer, SignInStep, Waiting, type Account, type Online } from "./account";
 import { cardOf, Cards, Found, Pair, Tool, type Actions, type Card } from "./cards";
-import { Add, Back, Both, Close, Down, Globe, Import, Moon, Search, Sun } from "./icons";
+import { Add, Back, Both, Close, Down, Import, Moon, Search, Sun } from "./icons";
 import { Menu } from "./menu";
 import { useBeforePaint, useSession, useStore, useThemeSpace } from "./provider";
 
 const pageSize = 24;
-export type Tab = "all" | "favorites" | "mine" | "in-use" | "collections";
+export type Tab = "all" | "favorites" | "mine" | "in-use" | "official" | "community" | "collections";
 export type Browsing = {
   tab: Tab;
   /** The open collection. Without one, that tab lists them all. */
@@ -26,6 +26,8 @@ const tabs: [Tab, string][] = [
   ["favorites", "Favorites"],
   ["mine", "Mine"],
   ["in-use", "In use"],
+  ["official", "Official"],
+  ["community", "Community"],
   ["collections", "Collections"],
 ];
 type Shared = Online & {
@@ -160,10 +162,11 @@ function Library({
     // `loaded` is when there's more of the rest.
     [catalog, loaded],
   );
-  const hasCollections = online || all.length > 0;
-  const tab = at.tab === "collections" && !hasCollections ? "all" : at.tab,
+  // The ones that can have something here.
+  const shownTabs = tabs.filter(([key]) => (key === "community" ? online : key !== "collections" || all.length > 0));
+  const tab = shownTabs.some(([key]) => key === at.tab) ? at.tab : "all",
     inside = tab === "collections" ? at.collection : undefined,
-    isPublished = online && inside === community,
+    isPublished = tab === "community",
     isChoosing = tab === "collections" && !inside;
   const wanted = query.trim();
   const published = useExplore(isPublished, wanted, server),
@@ -182,6 +185,8 @@ function Library({
     favorites: starred.flatMap((id) => every.find((t) => t.id === id) ?? []),
     mine,
     "in-use": [...new Map([settings.light, settings.dark].map((t) => [t.id, t])).values()],
+    official: every.filter((theme) => !mine.includes(theme)),
+    community: [],
     collections: all.find((c) => c.name === inside)?.themes ?? [],
   };
   const theirs = isPublished
@@ -244,9 +249,7 @@ function Library({
       </div>
       <div className="tsp-tabs">
         <div role="group" aria-label="Which themes to show">
-          {tabs
-            .filter(([key]) => key !== "collections" || hasCollections)
-            .map(([key, label]) => (
+          {shownTabs.map(([key, label]) => (
               <button key={key} type="button" aria-pressed={tab === key} onClick={() => open(key)}>
                 {label}
               </button>
@@ -283,7 +286,6 @@ function Library({
             all={all
               .map(({ name, themes }) => ({ name, themes: themes.filter(fits) }))
               .filter((c) => c.themes.length > 0)}
-            online={online}
             side={at.side}
             onOpen={(name) => open("collections", name)}
           />
@@ -296,22 +298,13 @@ function Library({
                 tab={tab}
                 side={at.side}
                 searching={!!wanted}
+                online={online}
                 published={isPublished ? published : undefined}
               />
             </div>
           )
         )}
         {missing}
-        {tab === "all" && wanted && online && (
-          <button
-            type="button"
-            className="tsp-button tsp-middle"
-            onClick={() => open("collections", community)}
-          >
-            <Search />
-            Search ThemeSpace for “{wanted}”
-          </button>
-        )}
         {left > 0 && (
           <button
             type="button"
@@ -354,12 +347,10 @@ function Side({ side, onChange }: { side?: Appearance; onChange: (side?: Appeara
 /** The collections to choose from, each with its first few themes. */
 function Collections({
   all,
-  online,
   side,
   onOpen,
 }: {
   all: Collection[];
-  online: boolean;
   side?: Appearance;
   onOpen: (name: string) => void;
 }) {
@@ -387,10 +378,6 @@ function Collections({
       )),
     ),
   );
-  if (online) {
-    const first = all.filter((c) => c.name === "Classics" || c.name === "ThemeSpace").length;
-    cards.splice(first, 0, card(community, "Published on ThemeSpace", <Globe />));
-  }
   return cards.length > 0 ? (
     <ul className="tsp-cards">{cards}</ul>
   ) : (
@@ -405,11 +392,13 @@ function Nothing({
   tab,
   side,
   searching,
+  online,
   published,
 }: {
   tab: Tab;
   side?: Appearance;
   searching: boolean;
+  online?: boolean;
   /** Where they'd come from, when that's online. */
   published?: ReturnType<typeof useExplore>;
 }) {
@@ -424,7 +413,7 @@ function Nothing({
     );
   if (published?.loading) return <Waiting>Loading themes from ThemeSpace…</Waiting>;
   const [title, hint] = searching
-    ? ["No themes found", "Try another name or author."]
+    ? ["No themes found", online && !published ? "Try another name, or look in Community." : "Try another name or author."]
     : side
       ? [`No ${side} themes here`, "Show all to see the others."]
       : published

@@ -47,12 +47,6 @@ const startOf = (family: string) => {
   return new RegExp(`^${family}(?![\\p{L}\\p{N}])`, "iu");
 };
 
-/**
- * What a browser calls the themes people publish on ThemeSpace. It's shown after the
- * first two of the others, and `collections` doesn't have it: those are online.
- */
-export const community = "Community";
-
 /** The collections that have any of these themes. The Rust crate has the same ones. */
 export function collections(themes: readonly Theme[]): Collection[] {
   const known = classics.flatMap((name) => themes.filter((t) => t.name === name));

@@ -1,6 +1,9 @@
 //! "Add a theme": every theme, and a way to bring one in.
 use super::*;
 
+/// The button for light or dark, at the end of the tabs.
+const SIDES: Vec2 = vec2(42.0, 23.0);
+
 impl AppearancePanel {
     pub(super) fn open_browser(&mut self) {
         #[cfg(feature = "online")]
@@ -157,20 +160,19 @@ impl AppearancePanel {
             });
         });
         ui.add_space(2.0);
-        ui.horizontal(|ui| {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if sides(ui, &mut browser.side) {
-                    browser.shown = PAGE;
-                }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.spacing_mut().item_spacing.x = 2.0;
-                    if ui.available_width() < 360.0 {
+        ui.horizontal_top(|ui| {
+            // Light or dark keeps its place, and the tabs take another row where they need it.
+            let room = ui.available_width() - SIDES.x - ui.spacing().item_spacing.x;
+            ui.allocate_ui(vec2(room, 0.0), |ui| {
+                ui.set_width(room);
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = vec2(2.0, 2.0);
+                    if room < 360.0 {
                         ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.spacing_mut().button_padding.x = 4.0;
+                        ui.spacing_mut().button_padding.x = 6.0;
                     }
                     for tab in Tab::EVERY {
-                        let is_empty = Collection::all().is_empty() && !self.is_online();
-                        if tab == Tab::Collections && is_empty {
+                        if !self.has_tab(tab) {
                             continue;
                         }
                         if look::choice(ui, browser.tab == tab, tab.label()).clicked() {
@@ -179,6 +181,11 @@ impl AppearancePanel {
                         }
                     }
                 });
+            });
+            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                if sides(ui, &mut browser.side) {
+                    browser.shown = PAGE;
+                }
             });
         });
         if browser.tab == Tab::Collections
@@ -197,7 +204,7 @@ impl AppearancePanel {
         ui.add_space(4.0);
         #[cfg(feature = "online")]
         match browser.tab {
-            Tab::Collections if self.online && browser.is_published() => {
+            Tab::Community if self.online => {
                 self.load_explore(ui, &browser.query);
             }
             Tab::Mine if self.online => self.own_account(ui, colors),
@@ -234,17 +241,6 @@ impl AppearancePanel {
             } else if browser.tab == Tab::Mine {
                 this.missing(ui);
             }
-            let query = browser.query.trim();
-            if browser.tab == Tab::All && !query.is_empty() && this.is_online() {
-                ui.add_space(8.0);
-                let search = format!("Search ThemeSpace for “{query}”");
-                ui.vertical_centered(|ui| {
-                    if ui.add(look::button(icon::SEARCH, &search)).clicked() {
-                        browser.open(Tab::Collections, settings);
-                        browser.collection = Some(Collection::COMMUNITY);
-                    }
-                });
-            }
             if list.len() > browser.shown {
                 ui.add_space(4.0);
                 let more = format!("Show more ({} left)", list.len() - browser.shown);
@@ -276,6 +272,15 @@ impl AppearancePanel {
         ui.add(egui::Label::new(RichText::new(who).weak()).truncate());
         if out.clicked() {
             self.sign_out();
+        }
+    }
+
+    /// Whether a tab can have something here.
+    fn has_tab(&self, tab: Tab) -> bool {
+        match tab {
+            Tab::Community => self.is_online(),
+            Tab::Collections => !Collection::all().is_empty(),
+            _ => true,
         }
     }
 
@@ -327,16 +332,11 @@ impl AppearancePanel {
     /// that was opened.
     fn collections(&self, ui: &mut Ui, side: Option<Appearance>) -> Option<&'static str> {
         let fits = |theme: &&Theme| side.is_none_or(|side| theme.palette(side).is_some());
-        let mut all: Vec<(&'static str, Vec<&Theme>)> = Collection::all()
+        let all: Vec<(&'static str, Vec<&Theme>)> = Collection::all()
             .iter()
             .map(|c| (c.name, c.themes.iter().copied().filter(fits).collect()))
             .filter(|(_, themes): &(_, Vec<&Theme>)| !themes.is_empty())
             .collect();
-        if self.is_online() {
-            let first = ["Classics", "ThemeSpace"];
-            let after = all.iter().filter(|(name, _)| first.contains(name)).count();
-            all.insert(after, (Collection::COMMUNITY, Vec::new()));
-        }
         if all.is_empty() {
             nothing_for(ui, side);
         }
@@ -398,7 +398,13 @@ impl AppearancePanel {
             }
         }
         let (title, hint) = match tab {
-            _ if !query.trim().is_empty() => ("No themes found", "Try another name or author."),
+            _ if !query.trim().is_empty() => (
+                "No themes found",
+                match self.is_online() && tab != Tab::Community {
+                    true => "Try another name, or look in Community.",
+                    false => "Try another name or author.",
+                },
+            ),
             _ if let Some(side) = browser.side => return nothing_for(ui, Some(side)),
             Tab::Favorites => ("No favorites yet", "Star a theme, and it's here next time."),
             Tab::Mine => (
@@ -474,7 +480,7 @@ fn side_name(side: Option<Appearance>) -> &'static str {
 
 /// Light, dark or both, at the end of the tabs. Whether another was chosen.
 fn sides(ui: &mut Ui, side: &mut Option<Appearance>) -> bool {
-    let (area, button) = ui.allocate_exact_size(vec2(42.0, 23.0), Sense::click());
+    let (area, button) = ui.allocate_exact_size(SIDES, Sense::click());
     let name = format!("Light or dark: {}", side_name(*side));
     button.widget_info(|| WidgetInfo::labeled(Kind::Button, ui.is_enabled(), &name));
     let open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&button));

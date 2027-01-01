@@ -144,16 +144,22 @@ pub enum Tab {
     Mine,
     /// The ones for light and dark.
     InUse,
+    /// What comes with the app, whoever made it.
+    Official,
+    /// What people publish on ThemeSpace. Only online.
+    Community,
     /// Themes that belong together: see [`Collection`](crate::Collection).
     Collections,
 }
 
 impl Tab {
-    pub const EVERY: [Tab; 5] = [
+    pub const EVERY: [Tab; 7] = [
         Tab::All,
         Tab::Favorites,
         Tab::Mine,
         Tab::InUse,
+        Tab::Official,
+        Tab::Community,
         Tab::Collections,
     ];
 
@@ -163,6 +169,8 @@ impl Tab {
             Tab::Favorites => "Favorites",
             Tab::Mine => "Mine",
             Tab::InUse => "In use",
+            Tab::Official => "Official",
+            Tab::Community => "Community",
             Tab::Collections => "Collections",
         }
     }
@@ -171,7 +179,8 @@ impl Tab {
 impl Settings {
     /// The themes in this app that match a search: for `All`, the first of its
     /// catalogue, the person's own, then the rest. `Collections` has none of its
-    /// own; [`Collection::all`](crate::Collection::all) has them.
+    /// own; [`Collection::all`](crate::Collection::all) has them. Nor does `Community`,
+    /// whose themes are online.
     pub fn search(&self, tab: Tab, query: &str) -> Vec<&Theme> {
         let mine = self.added().iter().map(|a| &a.theme);
         let list: Vec<&Theme> = match tab {
@@ -193,7 +202,12 @@ impl Settings {
                     false => vec![light, dark],
                 }
             }
-            Tab::Collections => Vec::new(),
+            Tab::Official => {
+                let (first, rest) = Catalog::split();
+                let is_mine = |t: &&Theme| self.added().iter().any(|a| a.theme.id == t.id);
+                first.iter().chain(rest).filter(|t| !is_mine(t)).collect()
+            }
+            Tab::Community | Tab::Collections => Vec::new(),
         };
         list.into_iter().filter(|t| t.matches(query)).collect()
     }

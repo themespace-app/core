@@ -194,10 +194,7 @@ impl AppearancePanel {
             );
         let tabs = Tab::EVERY
             .into_iter()
-            .filter(|tab| {
-                let is_empty = Collection::all().is_empty() && !self.is_online();
-                *tab != Tab::Collections || !is_empty
-            })
+            .filter(|tab| self.has_tab(*tab))
             .map(|other| {
                 Button::new(SharedString::from(
                     format!("themespace-{other:?}").to_lowercase(),
@@ -260,18 +257,6 @@ impl AppearancePanel {
         let left = list.len().saturating_sub(shown);
         let query = self.search.read(cx).value().trim().to_owned();
         let cards = self.cards(&list[..shown.min(list.len())], true, cx);
-        let elsewhere = (tab == Tab::All && !query.is_empty() && self.is_online()).then(|| {
-            h_flex().justify_center().child(
-                Button::new("themespace-search-there")
-                    .icon(icon::search())
-                    .label(format!("Search ThemeSpace for “{query}”"))
-                    .outline()
-                    .small()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.open_tab(Tab::Collections, Some(Collection::COMMUNITY), cx);
-                    })),
-            )
-        });
         let more = (left > 0).then(|| {
             h_flex().child(
                 Button::new("themespace-more")
@@ -296,9 +281,17 @@ impl AppearancePanel {
                 .children(nothing)
                 .when(!empty, |d| d.child(cards))
                 .children(missing)
-                .children(elsewhere)
                 .children(more),
         )
+    }
+
+    /// Whether a tab can have something here.
+    fn has_tab(&self, tab: Tab) -> bool {
+        match tab {
+            Tab::Community => self.is_online(),
+            Tab::Collections => !Collection::all().is_empty(),
+            _ => true,
+        }
     }
 
     /// Light, dark or both, at the end of the tabs.
@@ -345,16 +338,11 @@ impl AppearancePanel {
     /// The collections to choose from, each with its first few themes.
     fn collections(&mut self, side: Option<Appearance>, cx: &mut Context<Self>) -> Div {
         let fits = |theme: &&Theme| side.is_none_or(|side| theme.palette(side).is_some());
-        let mut all: Vec<(&'static str, Vec<&Theme>)> = Collection::all()
+        let all: Vec<(&'static str, Vec<&Theme>)> = Collection::all()
             .iter()
             .map(|c| (c.name, c.themes.iter().copied().filter(fits).collect()))
             .filter(|(_, themes): &(_, Vec<&Theme>)| !themes.is_empty())
             .collect();
-        if self.is_online() {
-            let first = ["Classics", "ThemeSpace"];
-            let after = all.iter().filter(|(name, _)| first.contains(name)).count();
-            all.insert(after, (Collection::COMMUNITY, Vec::new()));
-        }
         if all.is_empty() {
             return self.nothing("", cx);
         }
@@ -478,7 +466,13 @@ impl AppearancePanel {
             }
         }
         let (title, hint) = match tab {
-            _ if !query.is_empty() => ("No themes found", "Try another name or author."),
+            _ if !query.is_empty() => (
+                "No themes found",
+                match self.is_online() && tab != Tab::Community {
+                    true => "Try another name, or look in Community.",
+                    false => "Try another name or author.",
+                },
+            ),
             _ if browser.side.is_some() => (
                 &*format!("No {side} themes here"),
                 "Show all to see the others.",

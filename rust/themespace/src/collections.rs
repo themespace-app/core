@@ -61,10 +61,6 @@ pub struct Collection {
 }
 
 impl Collection {
-    /// What a browser calls the themes people publish on ThemeSpace. It's shown after
-    /// the first two of the others, and isn't in [`all`](Self::all): those are online.
-    pub const COMMUNITY: &'static str = "Community";
-
     /// The collections with themes from the app's [`Catalog`](crate::Catalog).
     pub fn all() -> &'static [Self] {
         static ALL: OnceLock<Vec<Collection>> = OnceLock::new();

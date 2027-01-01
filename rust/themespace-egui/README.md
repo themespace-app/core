@@ -38,10 +38,11 @@ theme first, and several show as a list to tick. Nothing is saved until someone 
 the whole app wears the new theme until it's saved or cancelled.
 
 The browser has the same tabs as every list of ThemeSpace themes: All, Favorites,
-Mine, In use and Collections, with a choice of light or dark at the end. Stars and
+Mine, In use, Official, Community and Collections, with a choice of light or dark at
+the end. Official is your catalogue, and Community what people publish. Stars and
 the person's own themes are kept in `Settings`, so they work offline. A tab
-that can't work in an app isn't there: Collections needs a theme of one of them in
-your catalogue, or `online`.
+that can't work in an app isn't there: Community needs `online`, and Collections a
+theme of one of them in your catalogue.
 
 The editor sits in the bottom right corner, and `show_editor` keeps it there while
 people visit your other pages to see the theme. It does the same for the bar that

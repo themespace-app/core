@@ -243,15 +243,6 @@ pub(super) fn collection(
     let painter = ui.painter();
     painter.rect(rect, look::corner(ui), fill, edge, StrokeKind::Inside);
     let middle = rect.center_top() + vec2(0.0, 12.0 + 28.0);
-    if themes.is_empty() {
-        icon::paint(
-            painter,
-            middle,
-            32.0,
-            icon::GLOBE,
-            visuals.weak_text_color(),
-        );
-    }
     let (size, step) = (44.0, 30.0);
     let few = &themes[..themes.len().min(4)];
     for (i, theme) in few.iter().enumerate() {

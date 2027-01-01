@@ -177,14 +177,8 @@ impl AppearancePanel {
                 )
             })
             .collect();
-        let about = match themes.len() {
-            0 => "Published on ThemeSpace".to_owned(),
-            n => account::themes(n),
-        };
+        let about = account::themes(themes.len());
         let (muted, focus) = (cx.theme().muted_foreground, cx.theme().ring);
-        let globe = themes
-            .is_empty()
-            .then(|| icon::globe().with_size(px(32.)).text_color(muted));
         v_flex()
             .id(SharedString::from(format!("collection-{name}")))
             .role(Kind::Button)
@@ -200,13 +194,7 @@ impl AppearancePanel {
             .hover(|d| d.bg(cx.theme().secondary))
             .focus_visible(|d| d.border_color(focus))
             .cursor_pointer()
-            .child(
-                h_flex()
-                    .h(px(56.))
-                    .justify_center()
-                    .children(circles)
-                    .children(globe),
-            )
+            .child(h_flex().h(px(56.)).justify_center().children(circles))
             .child(
                 v_flex()
                     .child(

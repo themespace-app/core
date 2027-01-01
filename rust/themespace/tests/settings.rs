@@ -233,6 +233,9 @@ fn search_looks_at_names_and_authors() {
     );
     settings.choose_for("nord", Light);
     assert_eq!(ids(&settings, Tab::InUse, ""), ["nord", "mine"]);
+    let official = ids(&settings, Tab::Official, "");
+    assert_eq!(official.len(), Theme::all().len());
+    assert!(!official.contains(&"mine".to_owned()));
 }
 
 #[test]

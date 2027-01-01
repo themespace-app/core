@@ -1279,8 +1279,10 @@ mod online {
         assert!(says(&h, "Dracula"));
         click(&mut h, "Mine");
         assert!(asked.lock().unwrap().is_empty(), "nor on opening it");
+        click(&mut h, "Official");
+        assert!(says(&h, "Dracula"));
         click(&mut h, "Collections");
-        assert!(asked.lock().unwrap().is_empty(), "nor on seeing it");
+        assert!(asked.lock().unwrap().is_empty(), "nor on seeing its tab");
         press(&mut h, "Community");
         wait_for(&mut h, "Shared one");
         assert!(!says(&h, "Dracula"));
@@ -1673,7 +1675,8 @@ mod online {
         click(&mut h, "Add theme");
         type_in(&mut h, "Search themes", "dracula");
         assert!(says(&h, "Dracula"));
-        press(&mut h, "Search ThemeSpace for “dracula”");
+        // What was typed comes along.
+        press(&mut h, "Community");
         wait_for(
             &mut h,
             "Couldn't reach ThemeSpace. Check your connection and try again.",
@@ -1691,7 +1694,7 @@ mod online {
         press(&mut h, "Add theme");
         assert!(!says(&h, "Sign in"));
         click(&mut h, "Collections");
-        assert!(says(&h, "Classics") && !says(&h, "Community"));
+        assert!(says(&h, "Classics") && says(&h, "Official") && !says(&h, "Community"));
         click(&mut h, "Mine");
         h.get_by_label("No themes of your own yet");
         press(&mut h, "Import");

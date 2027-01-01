@@ -93,10 +93,11 @@ with `readSettings` from `@themespace/react/core`, which never throws.
 `@themespace/react/core` works without React, for a panel of your own.
 
 The browser has the same tabs as every list of ThemeSpace themes: All, Favorites,
-Mine, In use and Collections, with a choice of light or dark at the end. Stars and
+Mine, In use, Official, Community and Collections, with a choice of light or dark at
+the end. Official is your catalogue, and Community what people publish. Stars and
 the person's own themes are kept in the settings, so they work offline. A tab
-that can't work in an app isn't there: Collections needs a theme of one of them in
-your catalogue, or `online`.
+that can't work in an app isn't there: Community needs `online`, and Collections a
+theme of one of them in your catalogue.
 
 ## Going online
 
