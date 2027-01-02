@@ -34,8 +34,9 @@ export const readApp = (name) => JSON.parse(readFileSync(join(here, "apps", name
 export function pack(name) {
   const packs = join(work, "packs");
   mkdirSync(packs, { recursive: true });
-  const [{ filename }] = JSON.parse(
-    execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", packs, existsSync(join(folderOf(name), "dist/package.json")) ? "./dist" : "."], { cwd: folderOf(name), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }),
+  // A list, or from npm 12 on an object by name.
+  const [{ filename }] = Object.values(
+    JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", packs, existsSync(join(folderOf(name), "dist/package.json")) ? "./dist" : "."], { cwd: folderOf(name), encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })),
   );
   renameSync(join(packs, filename), join(packs, `${name}.tgz`));
 }
