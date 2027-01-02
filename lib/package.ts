@@ -72,6 +72,7 @@ export function bundleFiles(
       "desktop-apps.ts",
       "linux-apps.ts",
       "more-apps.ts",
+      "studio-apps.ts",
       "exporters.ts",
       "package.ts",
       "component-fixtures.ts",
@@ -93,6 +94,7 @@ export function bundleFiles(
       { path: "src/desktop-apps.ts", content: sources["desktop-apps.ts"] },
       { path: "src/linux-apps.ts", content: sources["linux-apps.ts"] },
       { path: "src/more-apps.ts", content: sources["more-apps.ts"] },
+      { path: "src/studio-apps.ts", content: sources["studio-apps.ts"] },
       { path: "src/exporters.ts", content: sources["exporters.ts"] },
       {
         path: "package.json",
@@ -166,7 +168,7 @@ export function bundleFiles(
       { path: ".gitignore", content: "node_modules/\n.generator/\n" },
       {
         path: "scripts/build.mjs",
-        content: `import {readFile,mkdir,writeFile} from 'node:fs/promises';\nimport {dirname,resolve as pathResolve} from 'node:path';\nimport {fileURLToPath} from 'node:url';\nimport {bundleFiles} from '../.generator/package.js';\nconst root=fileURLToPath(new URL('../',import.meta.url));\nconst theme=JSON.parse(await readFile(pathResolve(root,'theme.json'),'utf8'));\nconst sources=Object.fromEntries(await Promise.all(['theme.ts','font-catalog.ts','targets.ts','install.ts','app-files.ts','app-kit.ts','desktop-apps.ts','linux-apps.ts','more-apps.ts','exporters.ts','package.ts','component-fixtures.ts'].map(async name=>[name,await readFile(pathResolve(root,'src',name),'utf8')])));\nconst files=bundleFiles(theme,theme.targets,true,sources);\nfor(const f of files){const destination=pathResolve(root,f.path);await mkdir(dirname(destination),{recursive:true});await writeFile(destination,f.content);}\nconsole.log('Regenerated '+files.length+' files for '+theme.name+'.');\n`,
+        content: `import {readFile,mkdir,writeFile} from 'node:fs/promises';\nimport {dirname,resolve as pathResolve} from 'node:path';\nimport {fileURLToPath} from 'node:url';\nimport {bundleFiles} from '../.generator/package.js';\nconst root=fileURLToPath(new URL('../',import.meta.url));\nconst theme=JSON.parse(await readFile(pathResolve(root,'theme.json'),'utf8'));\nconst sources=Object.fromEntries(await Promise.all(['theme.ts','font-catalog.ts','targets.ts','install.ts','app-files.ts','app-kit.ts','desktop-apps.ts','linux-apps.ts','more-apps.ts','studio-apps.ts','exporters.ts','package.ts','component-fixtures.ts'].map(async name=>[name,await readFile(pathResolve(root,'src',name),'utf8')])));\nconst files=bundleFiles(theme,theme.targets,true,sources);\nfor(const f of files){const destination=pathResolve(root,f.path);await mkdir(dirname(destination),{recursive:true});await writeFile(destination,f.content);}\nconsole.log('Regenerated '+files.length+' files for '+theme.name+'.');\n`,
       },
     );
   }

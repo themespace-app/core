@@ -94,8 +94,8 @@ test("semantic foregrounds, explicit overrides, and independent appearances surv
   assert.equal(remix.parent?.version, 3);
 });
 
-test("all 155 export targets generate parseable files and reject unknown targets", async () => {
-  assert.equal(exportTargets.length, 155);
+test("all 172 export targets generate parseable files and reject unknown targets", async () => {
+  assert.equal(exportTargets.length, 172);
   assert.equal(targets.filter((t) => t.status === "planned").length, 0);
   for (const target of exportTargets) {
     const files = generateTarget(source, target.id);
@@ -451,6 +451,7 @@ test("downloaded repository builds independently and regenerates all outputs det
           "desktop-apps.ts",
           "linux-apps.ts",
           "more-apps.ts",
+          "studio-apps.ts",
           "exporters.ts",
           "package.ts",
           "component-fixtures.ts",
@@ -631,6 +632,16 @@ test("a theme's name can't break out of the file it is written in", () => {
     ["lxterminal", ".conf"],
     ["powershell", ".ps1"],
     ["process-compose", ".yaml"],
+    ["texstudio", ".txsprofile"],
+    ["kdiff3", ".conf"],
+    ["gitk", ".tcl"],
+    ["hyprlock", ".conf"],
+    ["fcitx5", "theme.conf"],
+    ["skim", ".sh"],
+    ["nnn", ".sh"],
+    ["man", ".sh"],
+    ["grep", ".sh"],
+    ["guake", ".dconf"],
   ]) {
     const named = file(app, end)
       .split("\n")
@@ -639,10 +650,17 @@ test("a theme's name can't break out of the file it is written in", () => {
     assert.match(named[0], /^(#|;|\/\/) Q "1" -- /, app);
   }
   JSON.parse(file("glow", ".json"));
-  for (const app of ["wofi", "swayosd"])
+  for (const app of ["wofi", "swayosd", "gimp", "zotero"])
     sass.compileString(file(app, ".css"), { syntax: "css" });
   for (const app of ["openscad", "kicad", "foliate", "ghostwriter", "oh-my-posh", "lnav"])
     JSON.parse(file(app, ".json"));
+  JSON.parse(file("cool-retro-term", ".json"));
+  python("import xml.etree.ElementTree as ET,sys; ET.fromstring(sys.stdin.read())", file("blender", ".xml"));
+  for (const app of ["skim", "nnn", "man", "grep"])
+    execFileSync("bash", ["-n"], { input: file(app, ".sh") });
+  assert.match(file("focuswriter", ".theme"), /\nName=Q 1 -- b[\w ]*\n/);
+  assert.match(file("spyder", ".ini"), /\/name = Q 1 -- b[\w ]*\n/);
+  assert.match(file("urxvt", ".Xresources"), /^! Q "1" -- .*\nURxvt\.background: /);
   for (const app of ["halloy", "sniffnet"])
     python("import tomllib,sys; tomllib.loads(sys.stdin.read())", file(app, ".toml"));
   assert.match(file("idle", ".cfg"), /^\[Q 1 -- b[\w ]*\]\n/);
