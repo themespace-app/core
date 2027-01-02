@@ -94,8 +94,8 @@ test("semantic foregrounds, explicit overrides, and independent appearances surv
   assert.equal(remix.parent?.version, 3);
 });
 
-test("all 97 export targets generate parseable files and reject unknown targets", async () => {
-  assert.equal(exportTargets.length, 97);
+test("all 116 export targets generate parseable files and reject unknown targets", async () => {
+  assert.equal(exportTargets.length, 116);
   assert.equal(targets.filter((t) => t.status === "planned").length, 0);
   for (const target of exportTargets) {
     const files = generateTarget(source, target.id);
@@ -580,13 +580,31 @@ test("a theme's name can't break out of the file it is written in", () => {
     ["fuzzel", ".ini"],
     ["mako", "-dark"],
     ["neomutt", ".neomuttrc"],
+    ["mutt", ".muttrc"],
     ["midnight-commander", ".ini"],
     ["geany", ".conf"],
   ])
     for (const line of file(app, end).split("\n"))
       if (line.includes(`Q "1"`))
         assert.match(line, /^(# | {4}description = |name=)Q "1" -- /, app);
-  sass.compileString(file("swaync", ".css"), { syntax: "css" });
+  for (const app of ["swaync", "typora"])
+    sass.compileString(file(app, ".css"), { syntax: "css" });
+  for (const [app, end] of [
+    ["kate", ".theme"],
+    ["coteditor", ".cottheme"],
+    ["calibre", ".calibre-palette"],
+    ["alfred", ".alfredappearance"],
+    ["prismlauncher", "theme.json"],
+  ])
+    JSON.parse(file(app, end));
+  for (const app of ["qtcreator", "mousepad", "xed", "gnome-builder"])
+    python("import xml.etree.ElementTree as ET,sys; ET.fromstring(sys.stdin.read())", file(app, ".xml"));
+  // These take a name as it is, so what would mean something there is left out.
+  assert.match(file("terminator", ".conf"), /\n {2}\[\[Q 1 -- b[\w ]*\]\]\n/);
+  assert.match(file("obs", ".ovt"), /\n {4}name: 'Q 1 -- b[\w ]*';\n/);
+  assert.match(file("sumatra-pdf", ".txt"), /\n\t\tName = Q 1 -- b[\w ]*\n/);
+  assert.match(file("putty", ".reg"), /\\Sessions\\Q%201%20--%20b[\w%]*\]\r\n/);
+  assert.match(file("tabby", ".yaml"), /\n {4}name: "Q \\"1\\" -- /);
   const emacs = file("emacs", ".el");
   assert.match(emacs, /\(deftheme \S+ "Q \\"1\\" -- /);
 });

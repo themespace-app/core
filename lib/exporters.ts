@@ -1309,6 +1309,7 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
           );
           break;
         case "chromium":
+        case "microsoft-edge":
           add(
             `${mode}/manifest.json`,
             json({
@@ -1583,6 +1584,7 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
           );
           break;
         case "konsole":
+        case "qterminal":
           add(
             `${file}.colorscheme`,
             `[Background]\nColor=${rgbCsv(c.background)}\n\n` +
@@ -2229,7 +2231,10 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
           add(`${file}.yml`, eza(clean(name), ink));
           break;
         case "gnome-text-editor":
+        case "gnome-builder":
         case "gedit":
+        case "mousepad":
+        case "xed":
           add(
             `${file}.xml`,
             gtkSource(
@@ -2240,7 +2245,7 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
                 other:
                   modes.length > 1 ? (half) => `${slug}-${half}` : undefined,
               },
-              targetId,
+              targetId === "gedit" ? "gedit" : targetId.startsWith("gnome") ? "5" : "4",
               ink,
             ),
           );

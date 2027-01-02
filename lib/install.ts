@@ -188,6 +188,11 @@ const steps: Record<string, (names: StepNames) => Steps> = {
     "Turn on **Developer mode**",
     `Click **Load unpacked** and pick the \`${mode}\` folder`,
   ],
+  "microsoft-edge": ({ mode }) => [
+    "Open `edge://extensions`",
+    "Turn on **Developer mode**",
+    `Click **Load unpacked** and pick the \`${mode}\` folder`,
+  ],
   obsidian: ({ slug }) => [
     `In your vault, make the folder \`.obsidian/themes/${slug}/\``,
     "Copy the files into it",
@@ -216,6 +221,14 @@ const steps: Record<string, (names: StepNames) => Steps> = {
     `Copy ${files} to \`~/.local/share/konsole/\``,
     "Open **Settings → Edit Current Profile → Appearance**",
     `Pick ${name}`,
+  ],
+  qterminal: ({ name, file }) => [
+    [
+      "Run in the folder with the files",
+      `sudo cp ${file}.colorscheme /usr/share/qtermwidget6/color-schemes/`,
+    ],
+    "Open QTerminal again, then **File → Preferences → Appearance**",
+    `Pick ${name} under **Color scheme**`,
   ],
   "gnome-terminal": ({ name, mode }) => [
     ["Run in the theme\u2019s folder", `bash ${mode}/install.sh`],
@@ -326,6 +339,21 @@ const steps: Record<string, (names: StepNames) => Steps> = {
     "Open Text Editor again, then its menu and **Preferences**",
     `Pick ${name}`,
   ],
+  "gnome-builder": ({ name, files }) => [
+    `Copy ${files} to \`~/.local/share/gtksourceview-5/styles/\``,
+    "Open Builder again, then its menu and **Preferences → Appearance**",
+    `Pick ${name}`,
+  ],
+  mousepad: ({ name, files }) => [
+    `Copy ${files} to \`~/.local/share/gtksourceview-4/styles/\``,
+    "Open Mousepad again, then **View → Color Scheme**",
+    `Pick ${name}`,
+  ],
+  xed: ({ name, files }) => [
+    "In Xed, open **Edit → Preferences → Theme**",
+    `Click **Add** and pick ${files}`,
+    `Pick ${name}`,
+  ],
   gedit: ({ name, files }) => [
     `Copy ${files} to \`~/.local/share/libgedit-gtksourceview-300/styles/\``,
     "Open gedit again, then **Preferences → Font & Colors**",
@@ -411,10 +439,12 @@ export function installSteps(target: string, theme: Theme): InstallStep[] {
       : { text: step[0], code: step[1] },
   );
   const said = JSON.stringify(made),
-    other = mode === "dark" ? "light" : "dark";
+    other = mode === "dark" ? "light" : "dark",
+    // As a word of its own: "syntax-highlighting" says nothing about light.
+    says = (word: string) => new RegExp(`(?<![a-z])${word}(?![a-z])`).test(said);
   // A web page shows both, and its steps say how.
   const isPage = ["css", "scss", "tailwind", "shadcn"].includes(target);
-  if (both && !isPage && said.includes(mode) && !said.includes(other))
+  if (both && !isPage && says(mode) && !says(other))
     made.push({ text: `For ${other}, use \`${other}\` instead of \`${mode}\` in these steps` });
   return made;
 }
