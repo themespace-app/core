@@ -94,8 +94,8 @@ test("semantic foregrounds, explicit overrides, and independent appearances surv
   assert.equal(remix.parent?.version, 3);
 });
 
-test("all 136 export targets generate parseable files and reject unknown targets", async () => {
-  assert.equal(exportTargets.length, 136);
+test("all 155 export targets generate parseable files and reject unknown targets", async () => {
+  assert.equal(exportTargets.length, 155);
   assert.equal(targets.filter((t) => t.status === "planned").length, 0);
   for (const target of exportTargets) {
     const files = generateTarget(source, target.id);
@@ -448,6 +448,7 @@ test("downloaded repository builds independently and regenerates all outputs det
           "targets.ts",
           "app-files.ts",
           "app-kit.ts",
+          "desktop-apps.ts",
           "linux-apps.ts",
           "more-apps.ts",
           "exporters.ts",
@@ -620,6 +621,16 @@ test("a theme's name can't break out of the file it is written in", () => {
     ["cmus", ".theme"],
     ["ncspot", ".toml"],
     ["rmpc", ".ron"],
+    ["copyq", ".ini"],
+    ["halloy", ".toml"],
+    ["sniffnet", ".toml"],
+    ["sioyek", ".config"],
+    ["imv", ".conf"],
+    ["mangohud", ".conf"],
+    ["openbox", "themerc"],
+    ["lxterminal", ".conf"],
+    ["powershell", ".ps1"],
+    ["process-compose", ".yaml"],
   ]) {
     const named = file(app, end)
       .split("\n")
@@ -628,7 +639,13 @@ test("a theme's name can't break out of the file it is written in", () => {
     assert.match(named[0], /^(#|;|\/\/) Q "1" -- /, app);
   }
   JSON.parse(file("glow", ".json"));
-  sass.compileString(file("wofi", ".css"), { syntax: "css" });
+  for (const app of ["wofi", "swayosd"])
+    sass.compileString(file(app, ".css"), { syntax: "css" });
+  for (const app of ["openscad", "kicad", "foliate", "ghostwriter", "oh-my-posh", "lnav"])
+    JSON.parse(file(app, ".json"));
+  for (const app of ["halloy", "sniffnet"])
+    python("import tomllib,sys; tomllib.loads(sys.stdin.read())", file(app, ".toml"));
+  assert.match(file("idle", ".cfg"), /^\[Q 1 -- b[\w ]*\]\n/);
   for (const app of ["qutebrowser", "ranger"])
     python("import ast,sys; ast.parse(sys.stdin.read())", file(app, ".py"));
   // These take a name as it is, so what would mean something there is left out.

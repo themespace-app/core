@@ -712,6 +712,17 @@ export const targets: Target[] = [
     "The browser only. It doesn\u2019t change websites.",
   ),
   target(
+    "krita",
+    "Krita",
+    "Desktop",
+    "KDE .colors",
+    "Native",
+    "https://docs.krita.org/en/user_manual/getting_started/navigation.html",
+    "The window around your painting: toolbars, panels and menus.",
+    "#ba93c6",
+    "The canvas and your brushes stay as they are.",
+  ),
+  target(
     "qterminal",
     "QTerminal",
     "Terminals",
