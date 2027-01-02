@@ -36,3 +36,10 @@ which older Companion and CLI versions refuse.
   glass or sizes. Those stay app settings there.
 - Older Companion versions keep only the fields they know. If one of them
   edits a synced theme, the new fields return to their defaults.
+
+# Theme format: targets
+
+`targets` names the apps a theme is exported for, at most 500. Until January
+2027 the most was 60. Older versions of the hub, the plugins and the Companion
+refuse a theme that names more than that. Only the repository download names
+every app, and its generator comes with it.

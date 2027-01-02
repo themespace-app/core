@@ -18,6 +18,7 @@ import {
   contrast,
   remixTheme,
   slugify,
+  type Theme,
 } from "../lib/theme";
 import { exportTargets, targets } from "../lib/targets";
 import {
@@ -93,8 +94,8 @@ test("semantic foregrounds, explicit overrides, and independent appearances surv
   assert.equal(remix.parent?.version, 3);
 });
 
-test("all 47 export targets generate parseable files and reject unknown targets", async () => {
-  assert.equal(exportTargets.length, 47);
+test("all 62 export targets generate parseable files and reject unknown targets", async () => {
+  assert.equal(exportTargets.length, 62);
   assert.equal(targets.filter((t) => t.status === "planned").length, 0);
   for (const target of exportTargets) {
     const files = generateTarget(source, target.id);
@@ -112,7 +113,7 @@ test("all 47 export targets generate parseable files and reject unknown targets"
       )
         JSON.parse(file.content);
       if (file.path.endsWith(".toml")) TOML.parse(file.content);
-      if (file.path.endsWith(".yaml")) YAML.parse(file.content);
+      if (/\.ya?ml$/.test(file.path)) YAML.parse(file.content);
       if (file.path.endsWith(".itermcolors"))
         execFileSync(
           "python3",
@@ -131,6 +132,12 @@ test("all 47 export targets generate parseable files and reject unknown targets"
           ],
           { input: file.content },
         );
+      if (file.path.endsWith(".xml"))
+        execFileSync(
+          "python3",
+          ["-c", "import xml.etree.ElementTree as ET,sys; ET.fromstring(sys.stdin.read())"],
+          { input: file.content },
+        );
       if (file.path.endsWith(".icls"))
         execFileSync(
           "python3",
@@ -145,6 +152,52 @@ test("all 47 export targets generate parseable files and reject unknown targets"
   for (const target of targets.filter((t) => t.status === "planned"))
     assert.throws(() => generateTarget(source, target.id), /planned/);
   assert.throws(() => generateTarget(source, "../../oops"), /Unknown/);
+});
+
+test("a theme file is called what the files that name it say", () => {
+  const named = { ...source, name: 'Dusk & "Dawn" <1>' };
+  const text = (theme: Theme, target: string, path: string) =>
+    generateTarget(theme, target).find((f) => f.path === path)!.content;
+  assert.match(
+    text(named, "gitui", "dark/theme.ron"),
+    /syntax: Some\("dusk-dawn-1-dark"\)/,
+  );
+  assert.ok(text(named, "gitui", "dark/dusk-dawn-1-dark.tmTheme"));
+  assert.ok(text(named, "yazi", "dusk-dawn-1-dark.yazi/tmtheme.xml"));
+  const vim = text(named, "vim", "dusk-dawn-1.vim");
+  assert.match(vim, /let g:colors_name = "dusk-dawn-1"/);
+  assert.match(vim, /^      colorscheme dusk-dawn-1$/m);
+  assert.ok(!vim.includes('"themespace"'));
+  assert.equal(
+    JSON.parse(text(named, "claude", "dusk-dawn-1-dark.json")).name,
+    `${named.name} dark`,
+  );
+  const scheme = text(named, "gnome-text-editor", "dusk-dawn-1-light.xml");
+  assert.match(scheme, /name="Dusk &amp; &quot;Dawn&quot; &lt;1&gt; light"/);
+  assert.match(scheme, /"dark-variant">dusk-dawn-1-dark</);
+  // gedit refuses what it doesn't know.
+  assert.ok(!text(named, "gedit", "dusk-dawn-1-light.xml").includes("variant"));
+});
+
+test("a theme with one appearance shows that one where an app asks for both", () => {
+  const dark = {
+    ...source,
+    defaultAppearance: "dark" as const,
+    modes: { dark: source.modes.dark },
+  };
+  const made = (target: string) =>
+    generateTarget(dark, target).filter((f) => f.path !== "README.md");
+  const [opencode] = made("opencode");
+  for (const color of Object.values<{ light: string; dark: string }>(
+    JSON.parse(opencode.content).theme,
+  ))
+    assert.equal(color.light, color.dark);
+  const [vim] = made("vim");
+  const [light, other] = vim.content.split('if s:mode ==# "light"')[1].split("\nelse\n");
+  assert.equal(light.trim(), other.split("\nendif")[0].trim());
+  const [scheme, ...more] = made("gnome-text-editor");
+  assert.equal(more.length, 0);
+  assert.ok(!scheme.content.includes("-variant"));
 });
 
 test("Zed output validates against the published native JSON schema", async () => {
@@ -393,6 +446,7 @@ test("downloaded repository builds independently and regenerates all outputs det
           "theme.ts",
           "font-catalog.ts",
           "targets.ts",
+          "app-files.ts",
           "exporters.ts",
           "package.ts",
           "component-fixtures.ts",

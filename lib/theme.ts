@@ -428,7 +428,7 @@ export function parseTheme(value: unknown): Theme {
   const families = parseFamilies(fonts);
   if (
     !Array.isArray(t.targets) ||
-    t.targets.length > 60 ||
+    t.targets.length > 500 ||
     !t.targets.every(
       (id) => typeof id === "string" && /^[a-z0-9-]{1,50}$/.test(id),
     )

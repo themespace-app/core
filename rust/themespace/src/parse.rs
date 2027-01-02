@@ -262,7 +262,7 @@ pub(crate) fn theme(value: &Value) -> Result<Theme> {
     let s = object(t.get("style"))?;
     let chosen = families(fonts)?;
     let targets = match t.get("targets") {
-        Some(Value::Array(list)) if list.len() <= 60 => list
+        Some(Value::Array(list)) if list.len() <= 500 => list
             .iter()
             .map(|id| {
                 id.as_str()
