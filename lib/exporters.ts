@@ -2,6 +2,7 @@ import {
   codeSizeFor,
   mix,
   parseTheme,
+  readableOn,
   resolve,
   rgb,
   slugify,
@@ -9,6 +10,20 @@ import {
   type Resolved,
   type Theme,
 } from "./theme.js";
+import {
+  cava,
+  claude,
+  eza,
+  gitui,
+  gtkSource,
+  k9s,
+  lazydocker,
+  micro,
+  opencodeFile,
+  vim,
+  yazi,
+  type Ink,
+} from "./app-files.js";
 import { componentDocument } from "./component-fixtures.js";
 import { installSteps } from "./install.js";
 import { getTarget } from "./targets.js";
@@ -411,6 +426,11 @@ function discord(theme: Theme, mode: Appearance) {
     cssBlock(`.theme-${mode}, .theme-${mode} :not(code)`, vars)
   );
 }
+const inkFor = (theme: Theme, mode: Appearance): Ink => ({
+  c: resolve(theme, mode),
+  mix,
+  readable: readableOn,
+});
 export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
   const theme = parseTheme(source),
     target = getTarget(targetId);
@@ -427,7 +447,7 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
   else if (targetId === "tokens")
     for (const mode of modes)
       add(`tokens-${mode}.json`, tokenJSON(theme, mode));
-  else if (targetId === "vscode") {
+  else if (["vscode", "cursor", "vscodium"].includes(targetId)) {
     add(
       ".vscode/launch.json",
       json({
@@ -1049,13 +1069,60 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
         `#battery.warning { color: @warning; }\n` +
         `#battery.critical { color: @error; }\n`,
     );
+  } else if (targetId === "opencode" || targetId === "vim") {
+    // One file for both. A theme with one appearance shows that one in either.
+    const light = inkFor(theme, modes.includes("light") ? "light" : "dark"),
+      dark = inkFor(theme, modes.includes("dark") ? "dark" : "light");
+    if (targetId === "vim")
+      add(`${slug}.vim`, vim(clean(theme.name), slug, light, dark));
+    else add(`${slug}.json`, opencodeFile(light, dark) + "\n");
   } else
     for (const mode of modes) {
       const c = resolve(theme, mode),
+        ink = inkFor(theme, mode),
         name = `${theme.name} ${mode}`,
         file = `${slug}-${mode}`,
         ansi = Array.from({ length: 16 }, (_, i) => c[`ansi${i}`]);
       const rgbCsv = (color: string) => rgb(color).join(",");
+      const escXml = (s: string) =>
+        s
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      /** A theme for code, which more than one app reads. */
+      const codeTheme = () => {
+        const syn = syntax(c);
+        const rule = (label: string, scope: string, fg: string) =>
+          `    <dict>\n      <key>name</key><string>${label}</string>\n      <key>scope</key><string>${scope}</string>\n      <key>settings</key><dict><key>foreground</key><string>${fg}</string></dict>\n    </dict>`;
+        return (
+          `<?xml version="1.0" encoding="UTF-8"?>\n` +
+            `<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n` +
+            `<plist version="1.0">\n<dict>\n` +
+            `  <key>name</key><string>${escXml(name)}</string>\n` +
+            `  <key>settings</key>\n  <array>\n` +
+            `    <dict>\n      <key>settings</key>\n      <dict>\n` +
+            `        <key>background</key><string>${c.background}</string>\n` +
+            `        <key>foreground</key><string>${c.foreground}</string>\n` +
+            `        <key>caret</key><string>${c.accent}</string>\n` +
+            `        <key>lineHighlight</key><string>${c.hover}</string>\n` +
+            `        <key>selection</key><string>${c.selection}</string>\n` +
+            `        <key>gutter</key><string>${c.surface}</string>\n` +
+            `        <key>gutterForeground</key><string>${c.muted}</string>\n` +
+            `      </dict>\n    </dict>\n` +
+            [
+              rule("Comment", "comment", syn.comment),
+              rule("Keyword", "keyword, storage.type", syn.keyword),
+              rule("String", "string", syn.string),
+              rule("Number", "constant.numeric", syn.number),
+              rule("Function", "entity.name.function", syn.function),
+              rule("Type", "entity.name.type, support.type", syn.type),
+              rule("Diff Inserted", "markup.inserted", c.success),
+              rule("Diff Deleted", "markup.deleted", c.error),
+              rule("Diff Changed", "markup.changed", c.warning),
+            ].join("\n") +
+            `\n  </array>\n</dict>\n</plist>\n`
+        );
+      };
       switch (targetId) {
         case "ghostty":
           add(
@@ -1197,6 +1264,7 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
           break;
         case "betterdiscord":
         case "vencord":
+        case "vesktop":
           add(`${file}.theme.css`, discord(theme, mode));
           break;
         case "firefox":
@@ -1814,46 +1882,9 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
           );
           break;
         }
-        case "bat": {
-          const escXml = (s: string) =>
-            s
-              .replaceAll("&", "&amp;")
-              .replaceAll("<", "&lt;")
-              .replaceAll(">", "&gt;");
-          const syn = syntax(c);
-          const rule = (label: string, scope: string, fg: string) =>
-            `    <dict>\n      <key>name</key><string>${label}</string>\n      <key>scope</key><string>${scope}</string>\n      <key>settings</key><dict><key>foreground</key><string>${fg}</string></dict>\n    </dict>`;
-          add(
-            `${file}.tmTheme`,
-            `<?xml version="1.0" encoding="UTF-8"?>\n` +
-              `<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n` +
-              `<plist version="1.0">\n<dict>\n` +
-              `  <key>name</key><string>${escXml(name)}</string>\n` +
-              `  <key>settings</key>\n  <array>\n` +
-              `    <dict>\n      <key>settings</key>\n      <dict>\n` +
-              `        <key>background</key><string>${c.background}</string>\n` +
-              `        <key>foreground</key><string>${c.foreground}</string>\n` +
-              `        <key>caret</key><string>${c.accent}</string>\n` +
-              `        <key>lineHighlight</key><string>${c.hover}</string>\n` +
-              `        <key>selection</key><string>${c.selection}</string>\n` +
-              `        <key>gutter</key><string>${c.surface}</string>\n` +
-              `        <key>gutterForeground</key><string>${c.muted}</string>\n` +
-              `      </dict>\n    </dict>\n` +
-              [
-                rule("Comment", "comment", syn.comment),
-                rule("Keyword", "keyword, storage.type", syn.keyword),
-                rule("String", "string", syn.string),
-                rule("Number", "constant.numeric", syn.number),
-                rule("Function", "entity.name.function", syn.function),
-                rule("Type", "entity.name.type, support.type", syn.type),
-                rule("Diff Inserted", "markup.inserted", c.success),
-                rule("Diff Deleted", "markup.deleted", c.error),
-                rule("Diff Changed", "markup.changed", c.warning),
-              ].join("\n") +
-              `\n  </array>\n</dict>\n</plist>\n`,
-          );
+        case "bat":
+          add(`${file}.tmTheme`, codeTheme());
           break;
-        }
         case "tmux":
           add(
             `${file}.conf`,
@@ -2170,6 +2201,49 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
           );
           break;
         }
+        case "claude":
+          add(`${file}.json`, claude(name, mode, ink) + "\n");
+          break;
+        case "micro":
+          add(`${file}.micro`, micro(clean(name), ink));
+          break;
+        case "yazi":
+          add(`${file}.yazi/flavor.toml`, yazi(ink));
+          add(`${file}.yazi/tmtheme.xml`, codeTheme());
+          break;
+        case "k9s":
+          add(`${file}.yaml`, k9s(clean(name), ink));
+          break;
+        case "lazydocker":
+          add(`${file}.yml`, lazydocker(clean(name), ink));
+          break;
+        case "cava":
+          add(`${file}.ini`, cava(clean(name), ink));
+          break;
+        case "gitui":
+          add(`${mode}/theme.ron`, gitui(file, ink));
+          add(`${mode}/${file}.tmTheme`, codeTheme());
+          break;
+        case "eza":
+          add(`${file}.yml`, eza(clean(name), ink));
+          break;
+        case "gnome-text-editor":
+        case "gedit":
+          add(
+            `${file}.xml`,
+            gtkSource(
+              {
+                id: file,
+                name: escXml(clean(name)).replaceAll('"', "&quot;"),
+                mode,
+                other:
+                  modes.length > 1 ? (half) => `${slug}-${half}` : undefined,
+              },
+              targetId,
+              ink,
+            ),
+          );
+          break;
         default:
           throw new Error(`No exporter registered for ${targetId}.`);
       }

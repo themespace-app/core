@@ -84,7 +84,7 @@ const cases: [name: string, edit: (theme: Record<string, any>) => unknown][] = [
   ["all rights reserved", (t) => ({ ...t, license: "All rights reserved" })],
   ["repeated targets", (t) => ({ ...t, targets: ["css", "bat", "css"] })],
   ["bad target", (t) => ({ ...t, targets: ["CSS"] })],
-  ["too many targets", (t) => ({ ...t, targets: Array(61).fill("css") })],
+  ["too many targets", (t) => ({ ...t, targets: Array(501).fill("css") })],
   ["targets missing", (t) => ({ ...t, targets: undefined })],
   ["fonts", (t) => ({ ...t, fonts: { body: "Inter", heading: "Söhne Breit", mono: "Fira Code" } })],
   ["font in another script", (t) => ({ ...t, fonts: { body: "हिन्दी फ़ॉन्ट" } })],

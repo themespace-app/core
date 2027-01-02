@@ -23,6 +23,17 @@ type Steps = (string | [text: string, code: string])[];
 
 const reload = (app: string) => `Restart ${app}`;
 
+/** A theme for VS Code, or an app that’s made from it. */
+const extension = (app: string, name: string): Steps => [
+  [
+    "Run in the theme\u2019s folder",
+    "npx @vscode/vsce package --allow-missing-repository --skip-license",
+  ],
+  `In ${app}, open the command palette`,
+  "Choose **Extensions: Install from VSIX** and pick the new file",
+  `Choose **Preferences: Color Theme** and pick ${name}`,
+];
+
 /** What to do with a target's files once they're downloaded, a thing at a time. */
 const steps: Record<string, (names: Names) => Steps> = {
   css: ({ mode }) => [
@@ -123,15 +134,7 @@ const steps: Record<string, (names: Names) => Steps> = {
     ["Run", "xrdb -merge ~/.Xresources"],
     "Open a new terminal",
   ],
-  vscode: ({ name }) => [
-    [
-      "Run in the theme\u2019s folder",
-      "npx @vscode/vsce package --allow-missing-repository --skip-license",
-    ],
-    "In VS Code, open the command palette",
-    "Choose **Extensions: Install from VSIX** and pick the new file",
-    `Choose **Preferences: Color Theme** and pick ${name}`,
-  ],
+  vscode: ({ name }) => extension("VS Code", name),
   zed: ({ name }) => [
     "Copy the file to `~/.config/zed/themes/`",
     "In Zed, open the command palette and choose **theme selector: toggle**",
@@ -303,6 +306,84 @@ const steps: Record<string, (names: Names) => Steps> = {
       "Add to `~/.config/hypr/hyprland.conf`",
       `source = ~/.config/hypr/themes/${file}.conf`,
     ],
+  ],
+  cursor: ({ name }) => extension("Cursor", name),
+  vscodium: ({ name }) => extension("VSCodium", name),
+  vim: ({ slug }) => [
+    "Copy the file to `~/.vim/colors/`",
+    ["Add to `~/.vimrc`", `colorscheme ${slug}`],
+    reload("Vim"),
+  ],
+  micro: ({ file, files }) => [
+    `Copy ${files} to \`~/.config/micro/colorschemes/\``,
+    "In micro, press [Ctrl] [E]",
+    ["Run", `set colorscheme ${file}`],
+  ],
+  "gnome-text-editor": ({ name, files }) => [
+    `Copy ${files} to \`~/.local/share/gtksourceview-5/styles/\``,
+    "Open Text Editor again, then its menu and **Preferences**",
+    `Pick ${name}`,
+  ],
+  gedit: ({ name, files }) => [
+    `Copy ${files} to \`~/.local/share/libgedit-gtksourceview-300/styles/\``,
+    "Open gedit again, then **Preferences → Font & Colors**",
+    `Pick ${name}`,
+  ],
+  claude: ({ name, files }) => [
+    `Copy ${files} to \`~/.claude/themes/\``,
+    "In Claude Code, run `/theme`",
+    `Pick ${name}`,
+    "If it isn\u2019t listed, restart Claude Code once",
+  ],
+  opencode: ({ slug }) => [
+    "Copy the file to `~/.config/opencode/themes/`",
+    "Restart OpenCode and open its theme list, in settings or with `/themes`",
+    `Pick ${slug}`,
+  ],
+  yazi: ({ slug, both, file }) => [
+    `Copy ${both ? "both folders" : "the folder"} to \`~/.config/yazi/flavors/\``,
+    [
+      "Add to `~/.config/yazi/theme.toml`",
+      both
+        ? `[flavor]\nlight = "${slug}-light"\ndark = "${slug}-dark"`
+        : `[flavor]\nlight = "${file}"\ndark = "${file}"`,
+    ],
+    reload("Yazi"),
+  ],
+  gitui: ({ mode }) => [
+    "Keep a copy of `~/.config/gitui/theme.ron`, if you have one",
+    `Copy the two files in \`${mode}\` to \`~/.config/gitui/\``,
+    reload("GitUI"),
+  ],
+  lazydocker: ({ file }) => [
+    "In lazydocker, click the project at the top left and press [O]",
+    `Copy what\u2019s in \`${file}.yml\` into the file that opens`,
+    "If you have a `gui` part already, put `theme` inside that one",
+    reload("lazydocker"),
+  ],
+  k9s: ({ file, files }) => [
+    "Run `k9s info` to see where its files are",
+    `Copy ${files} to the skins folder it names`,
+    ["Add to the configuration file it names", `k9s:\n  ui:\n    skin: ${file}`],
+    "If you have a `k9s` part already, put `ui` inside that one",
+  ],
+  cava: ({ file }) => [
+    "Open `~/.config/cava/config`",
+    `Replace its \`[color]\` part with what\u2019s in \`${file}.ini\``,
+    "In cava, press [C]",
+  ],
+  eza: ({ file }) => [
+    `Copy \`${file}.yml\` to \`~/.config/eza/\` and name it \`theme.yml\``,
+    [
+      "Add to your shell\u2019s settings, like `~/.zshrc`",
+      'export EZA_CONFIG_DIR="$HOME/.config/eza"',
+    ],
+    "Open a new terminal",
+  ],
+  vesktop: ({ files }) => [
+    "In Vesktop, open **Settings → Vencord → Themes**",
+    `Click **Open Themes Folder** and copy ${files} into it`,
+    "Under **Local Themes**, turn it on",
   ],
 };
 
