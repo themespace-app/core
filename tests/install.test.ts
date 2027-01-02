@@ -48,3 +48,12 @@ for (const [kind, theme] of Object.entries({ both, dark }))
         assert.ok(known.includes(name), name);
       if (kind === "dark") assert.ok(!said.includes("both files"), said);
     });
+
+test("steps that name a dark file say what to do for light", () => {
+  for (const id of ["kate", "zsh-syntax-highlighting", "alacritty"])
+    assert.match(
+      installSteps(id, both).at(-1)!.text,
+      /^For (light|dark), use `\1` instead of/,
+      id,
+    );
+});

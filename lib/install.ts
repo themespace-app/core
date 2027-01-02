@@ -439,10 +439,12 @@ export function installSteps(target: string, theme: Theme): InstallStep[] {
       : { text: step[0], code: step[1] },
   );
   const said = JSON.stringify(made),
-    other = mode === "dark" ? "light" : "dark";
+    other = mode === "dark" ? "light" : "dark",
+    // As a word of its own: "syntax-highlighting" says nothing about light.
+    says = (word: string) => new RegExp(`(?<![a-z])${word}(?![a-z])`).test(said);
   // A web page shows both, and its steps say how.
   const isPage = ["css", "scss", "tailwind", "shadcn"].includes(target);
-  if (both && !isPage && said.includes(mode) && !said.includes(other))
+  if (both && !isPage && says(mode) && !says(other))
     made.push({ text: `For ${other}, use \`${other}\` instead of \`${mode}\` in these steps` });
   return made;
 }
