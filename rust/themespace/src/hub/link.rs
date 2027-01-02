@@ -150,7 +150,7 @@ impl Link {
             Ask::Look => return json!({ "mark": mark }).to_string(),
             Ask::Open => {
                 // A page in an app often can't open a browser.
-                let opened = self.hub.open_window() || start(Command::new("xdg-open").arg(PAGE));
+                let opened = self.hub.open_window() || start(&mut browser(PAGE));
                 return json!({ "opened": opened }).to_string();
             }
             Ask::Hear { settings: s } => {
@@ -201,7 +201,8 @@ impl Hub {
         let left = left.map(PathBuf::from).filter(|path| path.is_file());
         left.or_else(|| {
             let path = env::var_os("PATH")?;
-            let mut all = env::split_paths(&path).map(|folder| folder.join("themespace"));
+            let name = format!("themespace{}", env::consts::EXE_SUFFIX);
+            let mut all = env::split_paths(&path).map(|folder| folder.join(&name));
             all.find(|path| path.is_file())
         })
     }
@@ -223,6 +224,20 @@ impl Hub {
     }
 }
 
+/// What opens a page in the browser someone uses.
+fn browser(page: &str) -> Command {
+    let mut command = Command::new(match env::consts::OS {
+        "macos" => "open",
+        "windows" => "rundll32",
+        _ => "xdg-open",
+    });
+    if cfg!(windows) {
+        command.arg("url.dll,FileProtocolHandler");
+    }
+    command.arg(page);
+    command
+}
+
 /// Starts a program that has nothing more to do with this one.
 fn start(command: &mut Command) -> bool {
     command.stdin(Stdio::null());
@@ -230,6 +245,10 @@ fn start(command: &mut Command) -> bool {
     // It stays when this app is stopped from a terminal.
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(command, 0);
+    // The hub's program is for terminals too, and would bring a terminal's window along.
+    // This is `CREATE_NO_WINDOW`.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
     let Ok(mut child) = command.spawn() else {
         return false;
     };

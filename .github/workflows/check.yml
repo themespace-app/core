@@ -58,6 +58,26 @@ jobs:
       - run: npm run build && node -e "require('./native/linux-x64.node').link('Notes').answer('{\"do\":\"look\"}').then(console.log)"
         working-directory: frameworks/electron
 
+  # The folder that apps share, where files and locks work in other ways.
+  elsewhere:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, windows-2025]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: cargo clippy --locked --all-targets --all-features -p themespace -- -D warnings
+      - run: cargo test --locked --no-fail-fast --all-features -p themespace
+
   rust:
     runs-on: ubuntu-24.04
     timeout-minutes: 45

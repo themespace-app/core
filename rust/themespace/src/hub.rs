@@ -303,9 +303,11 @@ fn write(value: &impl Serialize) -> Value {
 }
 
 impl Hub {
-    /// Where the folder is on this computer, for systems it has been tried on.
+    /// Where the folder is on this computer. The same on every system, as the plugins of apps
+    /// look there too.
     pub fn folder() -> Option<PathBuf> {
-        if !cfg!(target_os = "linux") {
+        let is_computer = ["linux", "macos", "windows"].contains(&env::consts::OS);
+        if !is_computer {
             return None;
         }
         let data = env::var_os("XDG_DATA_HOME").map(PathBuf::from);
