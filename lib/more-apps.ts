@@ -17,6 +17,7 @@ import {
 import { desktopApps } from "./desktop-apps.js";
 import type { Steps, StepNames } from "./install.js";
 import { linuxApps } from "./linux-apps.js";
+import { studioApps } from "./studio-apps.js";
 import { rgb, type Appearance } from "./theme.js";
 
 const fish = ({ c }: Ink) =>
@@ -3242,4 +3243,5 @@ export const moreApps: App[] = [
   },
   ...linuxApps,
   ...desktopApps,
+  ...studioApps,
 ];
