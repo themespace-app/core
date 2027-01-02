@@ -94,8 +94,8 @@ test("semantic foregrounds, explicit overrides, and independent appearances surv
   assert.equal(remix.parent?.version, 3);
 });
 
-test("all 78 export targets generate parseable files and reject unknown targets", async () => {
-  assert.equal(exportTargets.length, 78);
+test("all 97 export targets generate parseable files and reject unknown targets", async () => {
+  assert.equal(exportTargets.length, 97);
   assert.equal(targets.filter((t) => t.status === "planned").length, 0);
   for (const target of exportTargets) {
     const files = generateTarget(source, target.id);
@@ -567,6 +567,26 @@ test("a theme's name can't break out of the file it is written in", () => {
   JSON.parse(file("tilix", ".json"));
   for (const line of file("telegram", ".tdesktop-theme").trim().split("\n").slice(1))
     assert.match(line, /^[a-zA-Z0-9]+: #[0-9a-f]{6}([0-9a-f]{2})?;$/);
+  for (const app of ["rio", "bottom", "superfile", "atuin", "spotify-player"])
+    python("import tomllib,sys; tomllib.loads(sys.stdin.read())", file(app, ".toml"));
+  // YAML, Hjson, Nu, zsh, INI and NeoMutt: the name is only ever in a comment or a line of its own.
+  for (const [app, end] of [
+    ["lsd", ".yaml"],
+    ["gh-dash", ".yml"],
+    ["posting", ".yaml"],
+    ["broot", ".hjson"],
+    ["nushell", ".nu"],
+    ["zsh-syntax-highlighting", ".zsh"],
+    ["fuzzel", ".ini"],
+    ["mako", "-dark"],
+    ["neomutt", ".neomuttrc"],
+    ["midnight-commander", ".ini"],
+    ["geany", ".conf"],
+  ])
+    for (const line of file(app, end).split("\n"))
+      if (line.includes(`Q "1"`))
+        assert.match(line, /^(# | {4}description = |name=)Q "1" -- /, app);
+  sass.compileString(file("swaync", ".css"), { syntax: "css" });
   const emacs = file("emacs", ".el");
   assert.match(emacs, /\(deftheme \S+ "Q \\"1\\" -- /);
 });
