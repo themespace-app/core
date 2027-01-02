@@ -1713,7 +1713,7 @@ mod tests {
         change(&mut hub, |board| group(board, "a", "b"));
         change(&mut hub, |_| Change::Back(before));
         let mut json = desk.json();
-        let program = desk.0.join("programs/a");
+        let program = desk.0.join("programs").join("a");
         let nord = write(Theme::by_id("nord").unwrap());
         json["apps"][program.to_str().unwrap()]["wears"] =
             serde_json::json!({ "light": nord, "dark": nord });

@@ -329,8 +329,19 @@ mod tests {
         assert!(!link.hub.folder.exists());
         link.hub.is_here();
         assert_eq!(link.hub.window_program(), env::current_exe().ok());
-        let (program, opened) = (folder.0.join("a hub"), folder.0.join("opened"));
-        let script = format!("#!/bin/sh\necho \"$1\" > '{}'\n", opened.display());
+        let opened = folder.0.join("opened");
+        let (name, script) = if cfg!(windows) {
+            (
+                "a hub.cmd",
+                format!("@echo %1>\"{}\"\r\n", opened.display()),
+            )
+        } else {
+            (
+                "a hub",
+                format!("#!/bin/sh\necho \"$1\" > '{}'\n", opened.display()),
+            )
+        };
+        let program = folder.0.join(name);
         fs::write(&program, script).unwrap();
         #[cfg(unix)]
         {
@@ -346,7 +357,7 @@ mod tests {
             }
             thread::sleep(Duration::from_millis(20));
         }
-        assert_eq!(said(), "hub\n");
+        assert_eq!(said().trim_end(), "hub");
     }
 
     /// As a page would, keeping the settings it gets back.
