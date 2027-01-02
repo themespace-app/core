@@ -470,7 +470,7 @@ export const targets: Target[] = [
   ),
   target(
     "bat",
-    "bat / TextMate",
+    "bat",
     "Editors",
     "tmTheme XML",
     "Native",

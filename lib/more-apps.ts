@@ -1318,7 +1318,7 @@ export const moreApps: App[] = [
       ...(both
         ? [
             [
-              "To follow your desktop\u2019s light and dark, add at the end of it",
+              "To follow light and dark, add at the end of it",
               `[adaptive-theme]\nlight = "${slug}-light"\ndark = "${slug}-dark"`,
             ] as [string, string],
           ]
