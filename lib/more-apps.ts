@@ -14,6 +14,7 @@ import {
   quoted,
   data,
 } from "./app-kit.js";
+import { desktopApps } from "./desktop-apps.js";
 import type { Steps, StepNames } from "./install.js";
 import { linuxApps } from "./linux-apps.js";
 import { rgb, type Appearance } from "./theme.js";
@@ -3240,4 +3241,5 @@ export const moreApps: App[] = [
     },
   },
   ...linuxApps,
+  ...desktopApps,
 ];

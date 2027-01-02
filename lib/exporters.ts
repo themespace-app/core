@@ -1759,6 +1759,7 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
           break;
         }
         case "kde":
+        case "krita":
           add(
             `${file}.colors`,
             `[ColorEffects:Disabled]\nColor=${rgbCsv(c.muted)}\nColorAmount=0\nColorEffect=0\nContrastAmount=0.5\nContrastEffect=1\nIntensityAmount=0.05\nIntensityEffect=2\n\n` +

@@ -267,6 +267,11 @@ const steps: Record<string, (names: StepNames) => Steps> = {
     "Open **System Settings → Colors & Themes → Colors**",
     `Pick ${name}`,
   ],
+  krita: ({ name, files }) => [
+    "In Krita, open **Settings → Manage Resources** and click **Open Resource Folder**",
+    `Make a folder called \`color-schemes\` there and copy ${files} into it`,
+    `Open Krita again, then pick ${name} under **Settings → Themes**`,
+  ],
   waybar: ({ mode }) => [
     `Copy \`colors-${mode}.css\` to \`~/.config/waybar/\``,
     ["Add to the top of your `style.css`", `@import "colors-${mode}.css";`],
