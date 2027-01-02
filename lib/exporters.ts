@@ -25,6 +25,7 @@ import {
   type Ink,
 } from "./app-files.js";
 import { componentDocument } from "./component-fixtures.js";
+import { moreApps } from "./more-apps.js";
 import { installSteps } from "./install.js";
 import { getTarget } from "./targets.js";
 
@@ -2244,8 +2245,23 @@ export function generateTarget(source: Theme, targetId: string): ThemeFile[] {
             ),
           );
           break;
-        default:
-          throw new Error(`No exporter registered for ${targetId}.`);
+        default: {
+          const app = moreApps.find(({ id }) => id === targetId);
+          if (!app)
+            throw new Error(`No exporter registered for ${targetId}.`);
+          const named = { name: clean(name), mode, code: codeTheme };
+          if ("each" in app)
+            for (const [path, text] of app.each(ink, { ...named, id: file }))
+              add(path, text);
+          // Once is enough, with what it shows first.
+          else if (mode === theme.defaultAppearance)
+            for (const [path, text] of app.once(
+              inkFor(theme, modes.includes("light") ? "light" : "dark"),
+              inkFor(theme, modes.includes("dark") ? "dark" : "light"),
+              { ...named, id: slug, name: clean(theme.name) },
+            ))
+              add(path, text);
+        }
       }
     }
   const native = target.category !== "Web frameworks";

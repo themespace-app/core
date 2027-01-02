@@ -1,3 +1,4 @@
+import { moreApps } from "./more-apps.js";
 import { slugify, type Theme } from "./theme.js";
 
 /**
@@ -7,7 +8,7 @@ import { slugify, type Theme } from "./theme.js";
 export type InstallStep = { text: string; code?: string };
 
 /** What a step can name: the theme's files and how the app will call them. */
-type Names = {
+export type StepNames = {
   /** `tokyo-night`, which every file starts with. */
   slug: string;
   /** `tokyo-night-dark`, for the side the theme shows first. */
@@ -19,7 +20,7 @@ type Names = {
   /** "the file", or "both files" when each side has its own. */
   files: string;
 };
-type Steps = (string | [text: string, code: string])[];
+export type Steps = (string | [text: string, code: string])[];
 
 const reload = (app: string) => `Restart ${app}`;
 
@@ -35,7 +36,8 @@ const extension = (app: string, name: string): Steps => [
 ];
 
 /** What to do with a target's files once they're downloaded, a thing at a time. */
-const steps: Record<string, (names: Names) => Steps> = {
+const steps: Record<string, (names: StepNames) => Steps> = {
+  ...Object.fromEntries(moreApps.map(({ id, steps }) => [id, steps])),
   css: ({ mode }) => [
     ["Import it once, in your stylesheet", '@import "./theme.css";'],
     ["Say which side to show, on the page", `<html data-theme="${mode}">`],

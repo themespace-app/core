@@ -94,8 +94,8 @@ test("semantic foregrounds, explicit overrides, and independent appearances surv
   assert.equal(remix.parent?.version, 3);
 });
 
-test("all 62 export targets generate parseable files and reject unknown targets", async () => {
-  assert.equal(exportTargets.length, 62);
+test("all 78 export targets generate parseable files and reject unknown targets", async () => {
+  assert.equal(exportTargets.length, 78);
   assert.equal(targets.filter((t) => t.status === "planned").length, 0);
   for (const target of exportTargets) {
     const files = generateTarget(source, target.id);
@@ -447,6 +447,7 @@ test("downloaded repository builds independently and regenerates all outputs det
           "font-catalog.ts",
           "targets.ts",
           "app-files.ts",
+          "more-apps.ts",
           "exporters.ts",
           "package.ts",
           "component-fixtures.ts",
@@ -548,4 +549,36 @@ test("color themes export without inventing fonts", () => {
     f.path.endsWith(".scss"),
   )!.content;
   assert.match(scss, /\$font-sans: null;/);
+});
+
+test("a theme's name can't break out of the file it is written in", () => {
+  const theme = structuredClone(source);
+  theme.name = `Q "1" -- <b>&'; } ) \\`;
+  const file = (app: string, end: string) =>
+    generateTarget(theme, app).find(({ path }) => path.endsWith(end))!.content;
+  const python = (code: string, input: string) =>
+    execFileSync("python3", ["-c", code], { input });
+  python(
+    "import xml.etree.ElementTree as ET,sys; ET.fromstring(sys.stdin.read())",
+    file("notepad-plus-plus", ".xml"),
+  );
+  python("import plistlib,sys; plistlib.loads(sys.stdin.buffer.read())", file("xcode", ".xccolortheme"));
+  JSON.parse(file("pi", ".json"));
+  JSON.parse(file("tilix", ".json"));
+  for (const line of file("telegram", ".tdesktop-theme").trim().split("\n").slice(1))
+    assert.match(line, /^[a-zA-Z0-9]+: #[0-9a-f]{6}([0-9a-f]{2})?;$/);
+  const emacs = file("emacs", ".el");
+  assert.match(emacs, /\(deftheme \S+ "Q \\"1\\" -- /);
+});
+
+test("Notepad++ gets a color for each part of a language, once", () => {
+  const xml = generateTarget(source, "notepad-plus-plus").find(({ path }) => path.endsWith(".xml"))!.content;
+  const languages = xml.split("<LexerType ").slice(1);
+  assert.equal(languages.length, 31);
+  for (const language of languages) {
+    const ids = [...language.split("</LexerType>")[0].matchAll(/styleID="(\d+)"/g)].map(([, id]) => id);
+    assert.ok(ids.length > 4, language.slice(0, 40));
+    assert.equal(new Set(ids).size, ids.length, language.slice(0, 40));
+  }
+  assert.match(xml, /name="Default Style" styleID="32" fgColor="[0-9A-F]{6}" bgColor="[0-9A-F]{6}"/);
 });
