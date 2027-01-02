@@ -121,7 +121,7 @@ export async function use(page, { visit, reload = visit, settle = 500 }) {
 
   await page.getByRole("button", { name: "Add theme", exact: true }).click();
   const tabs = page.getByRole("group", { name: "Which themes to show" }).getByRole("button");
-  check((await tabs.allTextContents()).join() === "All,Favorites,Mine,In use,Collections", "the five tabs, in order");
+  check((await tabs.allTextContents()).join() === "All,Favorites,Mine,In use,Official,Collections", "every tab but Community, which is online, in order");
   await page.getByLabel("Search themes").fill("gruvbox");
   await until(async () => (await page.getByRole("dialog").getByText(/gruvbox/i).count()) > 3, "search finds themes that load later");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
