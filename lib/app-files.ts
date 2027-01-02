@@ -612,12 +612,12 @@ export function eza(name: string, { c }: Ink) {
 }
 
 /**
- * GNOME's two text editors. Text Editor reads which scheme to change to when the computer
- * does, and gedit takes nothing it doesn't know.
+ * Editors made with GtkSourceView. Version 5 reads which scheme to change to when the
+ * computer does, gedit says which side a scheme is for, and version 4 takes neither.
  */
 export function gtkSource(
   { id, name, mode, other }: { id: string; name: string; mode: Appearance; other?: (half: string) => string },
-  app: "gnome-text-editor" | "gedit",
+  kind: "5" | "gedit" | "4",
   { c, mix }: Ink,
 ) {
   const on = (color: string) => `background="${color}"`;
@@ -659,8 +659,7 @@ export function gtkSource(
   const lines = Object.entries(styles).map(([style, look]) => `  <style name="${style}" ${look}/>\n`);
   const property = (key: string, value: string) => `    <property name="${key}">${value}</property>\n`;
   const halves = other ? ["light", "dark"].map((half) => property(`${half}-variant`, other(half))) : [];
-  const isNew = app === "gnome-text-editor";
-  const about = isNew ? `  <metadata>\n${property("variant", mode)}${halves.join("")}  </metadata>\n` : "";
-  const kind = isNew ? 'version="1.0"' : `kind="${mode}"`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<style-scheme id="${id}" name="${name}" ${kind}>\n${about}${lines.join("")}</style-scheme>\n`;
+  const about = kind === "5" ? `  <metadata>\n${property("variant", mode)}${halves.join("")}  </metadata>\n` : "";
+  const made = kind === "gedit" ? `kind="${mode}"` : 'version="1.0"';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<style-scheme id="${id}" name="${name}" ${made}>\n${about}${lines.join("")}</style-scheme>\n`;
 }

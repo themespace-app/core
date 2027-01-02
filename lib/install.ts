@@ -188,6 +188,11 @@ const steps: Record<string, (names: StepNames) => Steps> = {
     "Turn on **Developer mode**",
     `Click **Load unpacked** and pick the \`${mode}\` folder`,
   ],
+  "microsoft-edge": ({ mode }) => [
+    "Open `edge://extensions`",
+    "Turn on **Developer mode**",
+    `Click **Load unpacked** and pick the \`${mode}\` folder`,
+  ],
   obsidian: ({ slug }) => [
     `In your vault, make the folder \`.obsidian/themes/${slug}/\``,
     "Copy the files into it",
@@ -216,6 +221,14 @@ const steps: Record<string, (names: StepNames) => Steps> = {
     `Copy ${files} to \`~/.local/share/konsole/\``,
     "Open **Settings → Edit Current Profile → Appearance**",
     `Pick ${name}`,
+  ],
+  qterminal: ({ name, file }) => [
+    [
+      "Run in the folder with the files",
+      `sudo cp ${file}.colorscheme /usr/share/qtermwidget6/color-schemes/`,
+    ],
+    "Open QTerminal again, then **File → Preferences → Appearance**",
+    `Pick ${name} under **Color scheme**`,
   ],
   "gnome-terminal": ({ name, mode }) => [
     ["Run in the theme\u2019s folder", `bash ${mode}/install.sh`],
@@ -324,6 +337,21 @@ const steps: Record<string, (names: StepNames) => Steps> = {
   "gnome-text-editor": ({ name, files }) => [
     `Copy ${files} to \`~/.local/share/gtksourceview-5/styles/\``,
     "Open Text Editor again, then its menu and **Preferences**",
+    `Pick ${name}`,
+  ],
+  "gnome-builder": ({ name, files }) => [
+    `Copy ${files} to \`~/.local/share/gtksourceview-5/styles/\``,
+    "Open Builder again, then its menu and **Preferences → Appearance**",
+    `Pick ${name}`,
+  ],
+  mousepad: ({ name, files }) => [
+    `Copy ${files} to \`~/.local/share/gtksourceview-4/styles/\``,
+    "Open Mousepad again, then **View → Color Scheme**",
+    `Pick ${name}`,
+  ],
+  xed: ({ name, files }) => [
+    "In Xed, open **Edit → Preferences → Theme**",
+    `Click **Add** and pick ${files}`,
     `Pick ${name}`,
   ],
   gedit: ({ name, files }) => [
