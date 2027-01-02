@@ -1,3 +1,5 @@
+import { moreApps } from "./more-apps.js";
+
 export type Category =
   | "Web frameworks"
   | "Terminals"
@@ -697,6 +699,19 @@ export const targets: Target[] = [
     "The Discord palette, for Vesktop.",
     "#cb9ac5",
     "Discord CSS changes often, so some parts can miss a color after an update.",
+  ),
+  ...moreApps.map((app) =>
+    target(
+      app.id,
+      app.name,
+      app.category,
+      app.format,
+      app.method ?? "Native",
+      app.docs,
+      app.summary,
+      app.color,
+      app.limitation,
+    ),
   ),
 ];
 export const categories: Category[] = [
