@@ -461,6 +461,26 @@ impl Hub {
         Ok(None)
     }
 
+    /// Takes the place of another program that was this app, as an update can be a new file.
+    fn take_over(&self, last: &str) -> Result<(), Error> {
+        if last == self.program {
+            return Ok(());
+        }
+        let failed = |_| Error("Couldn't save the shared themes.".to_owned());
+        let Some(_lock) = self.lock("hub.lock").map_err(failed)? else {
+            return Ok(());
+        };
+        let Some(mut shared) = self.open()? else {
+            return Ok(());
+        };
+        let Some(app) = shared.apps.remove(last) else {
+            return Ok(());
+        };
+        shared.apps.entry(self.program.clone()).or_insert(app);
+        let text = serde_json::to_string(&shared).expect("plain JSON");
+        private_file::write(&self.file(), &text).map_err(failed)
+    }
+
     /// Merges `next` with the folder and, if that worked, makes it `settings`.
     fn commit(
         &mut self,

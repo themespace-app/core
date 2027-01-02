@@ -192,7 +192,12 @@ impl Hub {
     pub fn is_here(&self) {
         // Without it, an app still looks where programs usually are.
         let _ = private_file::folder(&self.folder);
-        let _ = private_file::write(&self.folder.join(PROGRAM), &this_program());
+        let place = self.folder.join(PROGRAM);
+        if let Ok(last) = fs::read_to_string(&place) {
+            // Then it's still in its group, and not there twice.
+            let _ = self.take_over(&last);
+        }
+        let _ = private_file::write(&place, &this_program());
     }
 
     /// The hub's program, if it's on this computer.
@@ -320,6 +325,29 @@ mod tests {
         // The next time it opens, it works.
         folder.link("src").hear(&mut settings);
         assert!(settings.is_shared());
+    }
+
+    #[test]
+    fn a_hub_that_moved_is_still_the_same_app() {
+        let folder = Folder::new("moved");
+        fs::create_dir_all(&folder.0).unwrap();
+        let hub = |program: &str| {
+            let file = folder.0.join(program);
+            fs::write(&file, "").unwrap();
+            let file = file.to_str().unwrap().to_owned();
+            let hub = Hub::of_program(&folder.0.join("shared"), "Hub", &file);
+            hub.is_here();
+            // As it would say in an app whose program isn't the one that runs.
+            fs::write(hub.folder.join(PROGRAM), &file).unwrap();
+            let mut link = Link::new(hub);
+            let mut settings = Settings::default();
+            link.hub.share(&mut settings).unwrap();
+            link.hub.board().unwrap().apps
+        };
+        assert_eq!(hub("hub-1.AppImage").len(), 1);
+        let now = hub("hub-2.AppImage");
+        assert_eq!(now.len(), 1);
+        assert!(now[0].program.ends_with("hub-2.AppImage"));
     }
 
     #[test]
