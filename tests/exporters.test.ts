@@ -94,8 +94,8 @@ test("semantic foregrounds, explicit overrides, and independent appearances surv
   assert.equal(remix.parent?.version, 3);
 });
 
-test("all 116 export targets generate parseable files and reject unknown targets", async () => {
-  assert.equal(exportTargets.length, 116);
+test("all 136 export targets generate parseable files and reject unknown targets", async () => {
+  assert.equal(exportTargets.length, 136);
   assert.equal(targets.filter((t) => t.status === "planned").length, 0);
   for (const target of exportTargets) {
     const files = generateTarget(source, target.id);
@@ -447,6 +447,8 @@ test("downloaded repository builds independently and regenerates all outputs det
           "font-catalog.ts",
           "targets.ts",
           "app-files.ts",
+          "app-kit.ts",
+          "linux-apps.ts",
           "more-apps.ts",
           "exporters.ts",
           "package.ts",
@@ -599,6 +601,36 @@ test("a theme's name can't break out of the file it is written in", () => {
     JSON.parse(file(app, end));
   for (const app of ["qtcreator", "mousepad", "xed", "gnome-builder"])
     python("import xml.etree.ElementTree as ET,sys; ET.fromstring(sys.stdin.read())", file(app, ".xml"));
+  // A note is one line, so a name can't add a setting.
+  for (const [app, end] of [
+    ["mpv", ".conf"],
+    ["polybar", ".ini"],
+    ["bspwm", ".sh"],
+    ["swaylock", "-dark"],
+    ["qutebrowser", ".py"],
+    ["kakoune", ".kak"],
+    ["ranger", ".py"],
+    ["dircolors", "-dark"],
+    ["television", ".toml"],
+    ["tig", ".tigrc"],
+    ["taskwarrior", ".theme"],
+    ["presenterm", ".yaml"],
+    ["aerc", "-dark"],
+    ["newsboat", "-dark"],
+    ["cmus", ".theme"],
+    ["ncspot", ".toml"],
+    ["rmpc", ".ron"],
+  ]) {
+    const named = file(app, end)
+      .split("\n")
+      .filter((line) => line.includes(`Q "1"`));
+    assert.equal(named.length, 1, app);
+    assert.match(named[0], /^(#|;|\/\/) Q "1" -- /, app);
+  }
+  JSON.parse(file("glow", ".json"));
+  sass.compileString(file("wofi", ".css"), { syntax: "css" });
+  for (const app of ["qutebrowser", "ranger"])
+    python("import ast,sys; ast.parse(sys.stdin.read())", file(app, ".py"));
   // These take a name as it is, so what would mean something there is left out.
   assert.match(file("terminator", ".conf"), /\n {2}\[\[Q 1 -- b[\w ]*\]\]\n/);
   assert.match(file("obs", ".ovt"), /\n {4}name: 'Q 1 -- b[\w ]*';\n/);
