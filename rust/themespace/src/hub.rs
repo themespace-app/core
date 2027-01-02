@@ -303,9 +303,11 @@ fn write(value: &impl Serialize) -> Value {
 }
 
 impl Hub {
-    /// Where the folder is on this computer, for systems it has been tried on.
+    /// Where the folder is on this computer. The same on every system, as the plugins of apps
+    /// look there too.
     pub fn folder() -> Option<PathBuf> {
-        if !cfg!(target_os = "linux") {
+        let is_computer = ["linux", "macos", "windows"].contains(&env::consts::OS);
+        if !is_computer {
             return None;
         }
         let data = env::var_os("XDG_DATA_HOME").map(PathBuf::from);
@@ -457,6 +459,26 @@ impl Hub {
             thread::sleep(Duration::from_millis(5));
         }
         Ok(None)
+    }
+
+    /// Takes the place of another program that was this app, as an update can be a new file.
+    fn take_over(&self, last: &str) -> Result<(), Error> {
+        if last == self.program {
+            return Ok(());
+        }
+        let failed = |_| Error("Couldn't save the shared themes.".to_owned());
+        let Some(_lock) = self.lock("hub.lock").map_err(failed)? else {
+            return Ok(());
+        };
+        let Some(mut shared) = self.open()? else {
+            return Ok(());
+        };
+        let Some(app) = shared.apps.remove(last) else {
+            return Ok(());
+        };
+        shared.apps.entry(self.program.clone()).or_insert(app);
+        let text = serde_json::to_string(&shared).expect("plain JSON");
+        private_file::write(&self.file(), &text).map_err(failed)
     }
 
     /// Merges `next` with the folder and, if that worked, makes it `settings`.
@@ -1711,7 +1733,7 @@ mod tests {
         change(&mut hub, |board| group(board, "a", "b"));
         change(&mut hub, |_| Change::Back(before));
         let mut json = desk.json();
-        let program = desk.0.join("programs/a");
+        let program = desk.0.join("programs").join("a");
         let nord = write(Theme::by_id("nord").unwrap());
         json["apps"][program.to_str().unwrap()]["wears"] =
             serde_json::json!({ "light": nord, "dark": nord });

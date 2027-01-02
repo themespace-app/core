@@ -54,8 +54,8 @@ computer, and keeps the apps in a group in the same theme. `hub::Link` does that
 an app of your own: call `hear` often, and after changing the settings yourself. It
 starts by itself until someone turns it off with `turn`. `waiting` is a theme to show
 for now, while someone decides in the hub whether to keep it: wear it, and don't save
-it. What the app last saw is part of `Settings`, so save them after each. It has been
-tried on Linux only, and `Hub::folder()` is `None` elsewhere.
+it. What the app last saw is part of `Settings`, so save them after each. `Hub::folder()`
+is the same folder on Linux, macOS and Windows, and `None` elsewhere.
 
 ## Where the themes come from
 

@@ -26,5 +26,4 @@ Let your window use it, in `capabilities/default.json`:
 The [web panel](../../js) finds it by itself and gains a "ThemeSpace Hub" row. To leave that
 out, leave out the plugin, or make the panel's store with `hub: false`.
 
-People's other apps call yours by its `productName`. It works on Linux; on Windows and macOS
-the plugin does nothing yet, and the row isn't there.
+People's other apps call yours by its `productName`.

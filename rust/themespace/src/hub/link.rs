@@ -150,7 +150,7 @@ impl Link {
             Ask::Look => return json!({ "mark": mark }).to_string(),
             Ask::Open => {
                 // A page in an app often can't open a browser.
-                let opened = self.hub.open_window() || start(Command::new("xdg-open").arg(PAGE));
+                let opened = self.hub.open_window() || start(&mut browser(PAGE));
                 return json!({ "opened": opened }).to_string();
             }
             Ask::Hear { settings: s } => {
@@ -192,7 +192,12 @@ impl Hub {
     pub fn is_here(&self) {
         // Without it, an app still looks where programs usually are.
         let _ = private_file::folder(&self.folder);
-        let _ = private_file::write(&self.folder.join(PROGRAM), &this_program());
+        let place = self.folder.join(PROGRAM);
+        if let Ok(last) = fs::read_to_string(&place) {
+            // Then it's still in its group, and not there twice.
+            let _ = self.take_over(&last);
+        }
+        let _ = private_file::write(&place, &this_program());
     }
 
     /// The hub's program, if it's on this computer.
@@ -201,7 +206,8 @@ impl Hub {
         let left = left.map(PathBuf::from).filter(|path| path.is_file());
         left.or_else(|| {
             let path = env::var_os("PATH")?;
-            let mut all = env::split_paths(&path).map(|folder| folder.join("themespace"));
+            let name = format!("themespace{}", env::consts::EXE_SUFFIX);
+            let mut all = env::split_paths(&path).map(|folder| folder.join(&name));
             all.find(|path| path.is_file())
         })
     }
@@ -223,6 +229,20 @@ impl Hub {
     }
 }
 
+/// What opens a page in the browser someone uses.
+fn browser(page: &str) -> Command {
+    let mut command = Command::new(match env::consts::OS {
+        "macos" => "open",
+        "windows" => "rundll32",
+        _ => "xdg-open",
+    });
+    if cfg!(windows) {
+        command.arg("url.dll,FileProtocolHandler");
+    }
+    command.arg(page);
+    command
+}
+
 /// Starts a program that has nothing more to do with this one.
 fn start(command: &mut Command) -> bool {
     command.stdin(Stdio::null());
@@ -230,6 +250,10 @@ fn start(command: &mut Command) -> bool {
     // It stays when this app is stopped from a terminal.
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(command, 0);
+    // The hub's program is for terminals too, and would bring a terminal's window along.
+    // This is `CREATE_NO_WINDOW`.
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
     let Ok(mut child) = command.spawn() else {
         return false;
     };
@@ -304,14 +328,48 @@ mod tests {
     }
 
     #[test]
+    fn a_hub_that_moved_is_still_the_same_app() {
+        let folder = Folder::new("moved");
+        fs::create_dir_all(&folder.0).unwrap();
+        let hub = |program: &str| {
+            let file = folder.0.join(program);
+            fs::write(&file, "").unwrap();
+            let file = file.to_str().unwrap().to_owned();
+            let hub = Hub::of_program(&folder.0.join("shared"), "Hub", &file);
+            hub.is_here();
+            // As it would say in an app whose program isn't the one that runs.
+            fs::write(hub.folder.join(PROGRAM), &file).unwrap();
+            let mut link = Link::new(hub);
+            let mut settings = Settings::default();
+            link.hub.share(&mut settings).unwrap();
+            link.hub.board().unwrap().apps
+        };
+        assert_eq!(hub("hub-1.AppImage").len(), 1);
+        let now = hub("hub-2.AppImage");
+        assert_eq!(now.len(), 1);
+        assert!(now[0].program.ends_with("hub-2.AppImage"));
+    }
+
+    #[test]
     fn it_opens_the_hub_that_was_here_last() {
         let folder = Folder::new("open");
         let link = folder.link("src");
         assert!(!link.hub.folder.exists());
         link.hub.is_here();
         assert_eq!(link.hub.window_program(), env::current_exe().ok());
-        let (program, opened) = (folder.0.join("a hub"), folder.0.join("opened"));
-        let script = format!("#!/bin/sh\necho \"$1\" > '{}'\n", opened.display());
+        let opened = folder.0.join("opened");
+        let (name, script) = if cfg!(windows) {
+            (
+                "a hub.cmd",
+                format!("@echo %1>\"{}\"\r\n", opened.display()),
+            )
+        } else {
+            (
+                "a hub",
+                format!("#!/bin/sh\necho \"$1\" > '{}'\n", opened.display()),
+            )
+        };
+        let program = folder.0.join(name);
         fs::write(&program, script).unwrap();
         #[cfg(unix)]
         {
@@ -327,7 +385,7 @@ mod tests {
             }
             thread::sleep(Duration::from_millis(20));
         }
-        assert_eq!(said(), "hub\n");
+        assert_eq!(said().trim_end(), "hub");
     }
 
     /// As a page would, keeping the settings it gets back.

@@ -137,7 +137,7 @@ An Electron or Tauri app can be part of ThemeSpace Hub, as apps with the
 from the hub they can change its theme. A page can't reach other apps by itself, so the
 program around it needs one line, from [`@themespace/electron`](../frameworks/electron) or
 [`tauri-plugin-themespace`](../rust/tauri-plugin-themespace). The panel then has a row for the
-hub, on until someone turns it off. It works on Linux so far.
+hub, on until someone turns it off. In an Electron app it works on Linux so far.
 
 To leave it out of your app:
 

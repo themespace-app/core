@@ -111,7 +111,7 @@ the page stops for that moment. The sign-in is kept in the page's storage.
 
 ## ThemeSpace Hub
 
-On Linux, an app is part of the hub from the start: the themes people make or add in it are in
+An app is part of the hub from the start: the themes people make or add in it are in
 their other apps that use ThemeSpace too, and from the hub they can change its theme, alone or
 together with others. Nothing leaves the computer (it's in `$XDG_DATA_HOME/themespace`), and the
 hub itself doesn't have to be there. The panel has one row for it, where people turn it off or
